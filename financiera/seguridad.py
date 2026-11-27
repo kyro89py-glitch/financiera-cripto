@@ -27,6 +27,7 @@ DESCRIPCION_PERMISOS = {
     "respaldos.gestionar": "Crear y probar respaldos", "limites.editar": "Cambiar límites de operación",
     "soporte.atender": "Responder consultas de clientes", "cuenta.solicitudes": "Resolver correcciones de datos y cierres de cuenta", "panel.ver": "Ver el panel de administración",
     "contenido.publicar": "Cargar, revisar y publicar noticias y acontecimientos",
+    "aml.reglas": "Pedir cambios en las reglas antilavado", "permisos.editar": "Pedir cambios en esta matriz de permisos",
     "autorizaciones.resolver": "Autorizar o rechazar acciones críticas pedidas por otra persona",
     "incidencias.gestionar": "Registrar y seguir incidencias", "clientes.datos_sensibles": "Ver datos personales completos de un cliente (queda registrado)",
 }
@@ -56,10 +57,16 @@ PERMISOS = {
     "soporte.atender": {"operador", "cumplimiento", "admin"},
     "panel.ver": {"cumplimiento", "admin"},
     "contenido.publicar": {"cumplimiento", "admin"},
+    "aml.reglas": {"cumplimiento", "admin"},
+    "permisos.editar": {"admin"},
     "autorizaciones.resolver": {"cumplimiento", "admin"},
     "incidencias.gestionar": {"operador", "cumplimiento", "admin"},
     "clientes.datos_sensibles": {"cumplimiento", "admin"},
 }
+
+# Permisos que no se cambian desde la matriz: quién edita permisos, quién gestiona usuarios y quién autoriza.
+# Así un cambio de permisos no puede dejar sin efecto el control dual.
+PERMISOS_FIJOS = {"permisos.editar", "usuarios.gestionar", "autorizaciones.resolver"}
 
 # Versión vigente de las condiciones y la información de riesgos que acepta cada cliente.
 TERMINOS_VERSION = 1
@@ -212,9 +219,31 @@ def cerrar_sesiones(usuario_id, cierre, excepto=None):
                        (ahora(), cierre, usuario_id, excepto)).rowcount
 
 
+def matriz_permisos():
+    """Permisos vigentes: los del código con los cambios autorizados por Administración (ajuste «permisos»).
+    Administración conserva siempre todos los permisos, para que nadie pueda dejar la plataforma sin gestión."""
+    cache = g.get("_permisos") if g else None
+    if cache is not None:
+        return cache
+    out = {k: set(v) for k, v in PERMISOS.items()}
+    try:
+        from . import db
+        f = db.uno("SELECT valor FROM ajustes WHERE clave = 'permisos'")
+        if f:
+            import json as _json
+            for k, roles in _json.loads(f["valor"]).items():
+                if k in out and k not in PERMISOS_FIJOS:
+                    out[k] = {r for r in roles if r in ROLES_EQUIPO} | {"admin"}
+    except Exception:  # noqa: BLE001  sin base (por ejemplo, al arrancar) valen los del código
+        pass
+    if g:
+        g._permisos = out
+    return out
+
+
 def puede(permiso, usuario=None):
     u = usuario if usuario is not None else g.get("usuario")
-    return bool(u) and u["rol"] in PERMISOS[permiso]
+    return bool(u) and u["rol"] in matriz_permisos()[permiso]
 
 
 def requiere(permiso):

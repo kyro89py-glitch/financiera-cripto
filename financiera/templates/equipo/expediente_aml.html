@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% from "macros.html" import pill with context %}
+{% block titulo %}Expediente antilavado #{{ a.id }}{% endblock %}
+{% block contenido %}
+<a class="volver no-imprimir" href="{{ url_for('equipo.antilavado') }}">← Antilavado</a>
+<article class="expediente">
+  <header class="exp-cab">
+    <div><h2>Expediente de alerta antilavado #{{ a.id }}</h2><p class="small muted">Generado el {{ ahora_txt }} por {{ g.usuario.nombre }} · {{ config.NOMBRE }}</p></div>
+    <button class="btn sm no-imprimir" type="button" data-imprimir>{{ icono('descargar') }}Imprimir o guardar PDF</button>
+  </header>
+  <div class="exp-aviso">Borrador interno para preparar un reporte de operación sospechosa (ROS). El formato y el canal oficiales los define SEPRELAD: revisa y completa la información antes de presentarlo. Este documento contiene datos personales: no lo compartas fuera del área de Cumplimiento.</div>
+  <section><h3>Alerta</h3>
+    <dl class="ficha-datos">
+      <div><dt>Regla</dt><dd>{{ reglas.get(a.regla, a.regla) }}</dd></div><div><dt>Nivel</dt><dd>{{ niveles[a.nivel] }}</dd></div>
+      <div><dt>Detectada</dt><dd>{{ a.creada|fecha }}</dd></div><div><dt>Estado</dt><dd>{{ a.estado|capitalize }}{% if a.nota %} · {{ a.nota }}{% endif %}</dd></div>
+      <div><dt>Detalle</dt><dd>{{ a.detalle }}</dd></div>
+    </dl></section>
+  <section><h3>Cliente</h3>
+    <dl class="ficha-datos">
+      <div><dt>Nombre</dt><dd>{{ cli.nombre }}</dd></div><div><dt>Documento</dt><dd class="num">{{ cli.documento }}</dd></div>
+      <div><dt>Identidad</dt><dd>{{ cli.kyc_estado|capitalize }}</dd></div><div><dt>Riesgo</dt><dd>{{ (cli.riesgo_aml or 'sin calificar')|capitalize }}</dd></div>
+      <div><dt>PEP</dt><dd>{{ ('Sí · ' ~ (cli.pep_cargo or '')) if cli.pep else 'No' }}</dd></div>
+      {% if u %}<div><dt>Correo</dt><dd>{{ u.email }}</dd></div><div><dt>Teléfono</dt><dd>{{ u.telefono or cli.telefono or '—' }}</dd></div>
+      <div><dt>Dirección</dt><dd>{{ [u.direccion, u.ciudad, u.pais]|select|join(', ') or '—' }}</dd></div>{% endif %}
+    </dl></section>
+  <section><h3>Depósitos, retiros y operaciones (90 días)</h3>
+    <div class="tablewrap"><table class="tabla"><thead><tr><th>Fecha</th><th>Tipo</th><th>Estado</th><th class="r">Monto</th><th>Referencia</th></tr></thead><tbody>
+    {% for o in ops %}<tr><td class="num">{{ o.creado|fecha }}</td><td>{{ o.tipo|capitalize }}</td><td>{{ o.estado }}</td><td class="r num">{{ (o.liquidado_cent if o.liquidado_cent is not none else o.monto_cent)|usd }}</td><td class="small">{{ o.referencia or '' }}</td></tr>
+    {% else %}<tr><td colspan="5" class="muted">Sin movimientos en el período.</td></tr>{% endfor %}</tbody></table></div></section>
+  <section><h3>Transferencias internas (90 días)</h3>
+    <div class="tablewrap"><table class="tabla"><thead><tr><th>Fecha</th><th>De</th><th>A</th><th class="r">Valor</th></tr></thead><tbody>
+    {% for t in envios %}<tr><td class="num">{{ t.ts|fecha }}</td><td>{{ t.de_nombre }}</td><td>{{ t.a_nombre }}</td><td class="r num">{{ t.valor_cent|usd }}</td></tr>
+    {% else %}<tr><td colspan="4" class="muted">Sin transferencias en el período.</td></tr>{% endfor %}</tbody></table></div></section>
+  {% if otras %}<section><h3>Otras alertas del cliente</h3><ul class="lista-simple small">{% for o in otras %}<li>#{{ o.id }} · {{ reglas.get(o.regla, o.regla) }} · {{ o.creada|fecha }} · {{ o.estado }}</li>{% endfor %}</ul></section>{% endif %}
+  <section><h3>Análisis del oficial de cumplimiento</h3><div class="exp-espacio"></div><p class="small muted">Firma y aclaración: ________________________ Fecha: ____________</p></section>
+</article>
+{% endblock %}

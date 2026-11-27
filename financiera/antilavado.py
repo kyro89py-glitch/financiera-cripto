@@ -30,6 +30,28 @@ REGLAS = {
 }
 
 
+# Parámetros de las reglas: clave -> (título, explicación, mínimo, máximo, unidad, valor por defecto).
+# Se cambian desde Equipo › Antilavado › Reglas, con autorización de otra persona.
+PARAMETROS = {
+    "frac_cantidad": ("Fraccionamiento: cantidad de depósitos", "Cuántos depósitos bajo el umbral, dentro de la ventana, generan la alerta.", 2, 20, "depósitos", 3),
+    "frac_dias": ("Fraccionamiento: ventana", "Días en los que se cuentan esos depósitos.", 1, 30, "días", 7),
+    "es_min_usd": ("Entrada y salida: depósito mínimo", "Depósitos desde este monto se vigilan para ver si salen rápido.", 100, 1_000_000, "US$", 1000),
+    "es_pct": ("Entrada y salida: porcentaje que sale", "Alerta si sale al menos este porcentaje del depósito…", 10, 100, "%", 80),
+    "es_horas": ("Entrada y salida: plazo", "…dentro de estas horas desde que entró.", 1, 720, "horas", 72),
+    "envios_destinos": ("Envíos a muchos destinatarios", "Cantidad de destinatarios distintos en 24 horas que genera la alerta.", 2, 100, "destinatarios", 5),
+}
+
+
+def parametro(clave):
+    f = db.uno("SELECT valor FROM ajustes WHERE clave = ?", ("aml." + clave,))
+    if f:
+        try:
+            return int(f["valor"])
+        except ValueError:
+            pass
+    return PARAMETROS[clave][5]
+
+
 def normalizar(nombre):
     t = unicodedata.normalize("NFKD", nombre or "").encode("ascii", "ignore").decode().lower()
     t = "".join(ch if ch.isalnum() else " " for ch in t)
@@ -85,26 +107,28 @@ def evaluar(cliente_id):
                            f"{'Depósito' if o['tipo'] == 'aporte' else 'Retiro'} #{o['id']} de US$ {o['monto_cent'] / 100:,.2f}.", f"op:{o['id']}"):
                     nuevas.append("monto_alto")
         aportes = [o for o in ops if o["tipo"] == "aporte"]
+        f_cant, f_dias = parametro("frac_cantidad"), parametro("frac_dias")
         for i, o in enumerate(aportes):
             t0 = leer(o["creado"])
-            ventana = [a for a in aportes[i:] if leer(a["creado"]) - t0 <= timedelta(days=7)]
-            if len(ventana) >= 3 and all(a["monto_cent"] < umbral for a in ventana) and sum(a["monto_cent"] for a in ventana) >= umbral:
+            ventana = [a for a in aportes[i:] if leer(a["creado"]) - t0 <= timedelta(days=f_dias)]
+            if len(ventana) >= f_cant and all(a["monto_cent"] < umbral for a in ventana) and sum(a["monto_cent"] for a in ventana) >= umbral:
                 if alertar(c, cliente_id, "fraccionamiento", "alta",
-                           f"{len(ventana)} depósitos en 7 días que suman US$ {sum(a['monto_cent'] for a in ventana) / 100:,.2f},"
+                           f"{len(ventana)} depósitos en {f_dias} días que suman US$ {sum(a['monto_cent'] for a in ventana) / 100:,.2f},"
                            " cada uno por debajo del umbral.", f"frac:{o['id']}"):
                     nuevas.append("fraccionamiento")
                 break
         salidas = [(o["creado"], o["monto_cent"], f"retiro #{o['id']}") for o in ops if o["tipo"] == "retiro"]
         salidas += [(e["ts"], e["valor_cent"], f"envío #{e['id']}") for e in envios]
+        es_min, es_pct, es_h = parametro("es_min_usd") * 100, parametro("es_pct") / 100, parametro("es_horas")
         for a in aportes:
             ta = leer(a["creado"])
-            sale = sum(m for ts, m, _ in salidas if timedelta(0) <= leer(ts) - ta <= timedelta(hours=72))
-            if a["monto_cent"] >= 100000 and sale >= a["monto_cent"] * 0.8:
+            sale = sum(m for ts, m, _ in salidas if timedelta(0) <= leer(ts) - ta <= timedelta(hours=es_h))
+            if a["monto_cent"] >= es_min and sale >= a["monto_cent"] * es_pct:
                 if alertar(c, cliente_id, "entrada_salida", "media",
-                           f"Salió el {sale / a['monto_cent']:.0%} del depósito #{a['id']} en menos de 72 horas.", f"es:{a['id']}"):
+                           f"Salió el {sale / a['monto_cent']:.0%} del depósito #{a['id']} en menos de {es_h} horas.", f"es:{a['id']}"):
                     nuevas.append("entrada_salida")
         destinos = {e["a_cliente"] for e in envios if leer(e["ts"]) >= ahora_dt() - timedelta(hours=24)}
-        if len(destinos) >= 5:
+        if len(destinos) >= parametro("envios_destinos"):
             if alertar(c, cliente_id, "envios_multiples", "media", f"Envíos a {len(destinos)} clientes distintos en 24 horas.",
                        f"env:{cliente_id}:{ahora()[:10]}"):
                 nuevas.append("envios_multiples")

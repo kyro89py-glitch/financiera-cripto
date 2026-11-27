@@ -6,12 +6,22 @@
 {{ ph("Roles y permisos", "Qué puede hacer cada rol del equipo. Las operaciones grandes necesitan además dos personas distintas.") }}
 {% include "admin/_subnav.html" %}
 <div class="g2 ancho-izq">
+  {% set editable = puede('permisos.editar') %}
   <section class="panel">
     <header><h3>Matriz de permisos</h3></header>
+    {% for p in pendientes %}<div class="flash warn">Pendiente de autorización: {{ p.resumen }} · <a href="{{ url_for('equipo.autorizaciones') }}">ver</a></div>{% endfor %}
+    {% if editable %}<form method="post" class="col"><input type="hidden" name="csrf" value="{{ csrf_token() }}">{% endif %}
     <div class="tablewrap"><table class="tabla-activos matriz">
       <thead><tr><th>Permiso</th>{% for r in roles %}<th class="c">{{ ROLES[r] }}</th>{% endfor %}</tr></thead>
-      <tbody>{% for p, quienes in permisos.items() %}<tr><td>{{ descripcion.get(p, p) }}<span class="sec mono">{{ p }}</span></td>{% for r in roles %}<td class="c">{% if r in quienes %}<span class="si" aria-label="Sí">✓</span>{% else %}<span class="no" aria-label="No">—</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+      <tbody>{% for p, quienes in permisos.items() %}{% set fijo = p in fijos %}<tr{% if fijo %} class="fijo"{% endif %}><td>{{ descripcion.get(p, p) }}<span class="sec mono">{{ p }}{% if fijo %} · fijo{% elif quienes != base[p] %} · modificado{% endif %}</span></td>{% for r in roles %}<td class="c">
+        {%- if editable and not fijo and r != 'admin' -%}<input type="checkbox" name="{{ p }}|{{ r }}" value="1" aria-label="{{ descripcion.get(p, p) }}: {{ ROLES[r] }}"{% if r in quienes %} checked{% endif %}>
+        {%- elif r in quienes %}<span class="si" aria-label="Sí">✓</span>{% else %}<span class="no" aria-label="No">—</span>{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
     </table></div>
+    {% if editable %}
+      <p class="xs muted">Administración conserva siempre todos los permisos. Los marcados como «fijo» (editar permisos, gestionar usuarios y autorizar) no se cambian desde aquí para no debilitar el control dual. Un cambio se aplica cuando otra persona lo autoriza.</p>
+      <label class="field" for="p-motivo">Motivo del cambio<input id="p-motivo" name="motivo" required minlength="5" maxlength="300" placeholder="Por ejemplo: Operaciones también revisa documentos"></label>
+      <button class="btn primary" type="submit" style="align-self:flex-start">Pedir autorización</button>
+    </form>{% endif %}
   </section>
   <section class="panel">
     <header><h3>Equipo</h3>{% if puede('usuarios.gestionar') %}<a class="small" href="{{ url_for('admin.usuarios') }}">Gestionar</a>{% endif %}</header>

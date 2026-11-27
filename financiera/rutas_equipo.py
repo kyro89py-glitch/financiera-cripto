@@ -570,8 +570,62 @@ def antilavado():
             flash(str(e), "error")
         return redirect(url_for("equipo.antilavado"))
     listas = db.todos("SELECT lista, COUNT(*) AS n, MAX(cargada) AS cargada FROM listas_sanciones GROUP BY lista")
+    from . import niveles as niv
     return render_template("equipo/antilavado.html", abiertas=aml.abiertas(), resueltas=aml.resueltas(30), reglas=aml.REGLAS,
-                           niveles=aml.NIVELES, listas=listas, umbral=current_app.config["UMBRAL_AML_USD"])
+                           niveles=aml.NIVELES, listas=listas, umbral=niv.valor("UMBRAL_AML_USD"),
+                           par={k: aml.parametro(k) for k in aml.PARAMETROS})
+
+
+@bp.route("/antilavado/reglas", methods=["GET", "POST"])
+@seguridad.requiere("cumplimiento.ver")
+def antilavado_reglas():
+    """Parámetros de las reglas antilavado. Un cambio se aplica recién cuando otra persona lo autoriza."""
+    from . import antilavado as aml
+    from . import autorizaciones as aut
+    if request.method == "POST":
+        if not seguridad.puede("aml.reglas"):
+            abort(403)
+        pedido = {}
+        for k in aml.PARAMETROS:
+            t = (request.form.get(k) or "").replace(".", "").strip()
+            if t.isdigit():
+                pedido[k] = int(t)
+        try:
+            aut.solicitar("reglas_aml", {"cambios": pedido}, request.form.get("motivo"), g.usuario)
+            flash("Pedido registrado: las reglas cambian cuando otra persona lo autorice.", "ok")
+        except aut.ErrorAutorizacion as e:
+            flash(str(e), "error")
+        return redirect(url_for("equipo.antilavado_reglas"))
+    pendientes = db.todos("SELECT * FROM autorizaciones WHERE accion = 'reglas_aml' AND estado = 'pendiente'")
+    return render_template("equipo/antilavado_reglas.html", parametros=aml.PARAMETROS, valores={k: aml.parametro(k) for k in aml.PARAMETROS},
+                           pendientes=pendientes)
+
+
+@bp.get("/antilavado/alertas/<int:aid>/expediente")
+@seguridad.requiere("clientes.datos_sensibles")
+def antilavado_expediente(aid):
+    """Expediente imprimible de una alerta: base para preparar un reporte de operación sospechosa (ROS). La consulta queda
+    registrada porque reúne datos personales y financieros completos."""
+    from datetime import timedelta
+
+    from . import antilavado as aml
+    from .tiempo import ahora_dt, iso
+    a = db.uno("SELECT * FROM alertas_aml WHERE id = ?", (aid,))
+    if not a:
+        abort(404)
+    cli = db.uno("SELECT * FROM clientes WHERE id = ?", (a["cliente_id"],))
+    u = db.uno("SELECT * FROM usuarios WHERE id = ?", (cli["usuario_id"],)) if cli["usuario_id"] else None
+    desde = iso(ahora_dt() - timedelta(days=90))
+    ops = db.todos("SELECT * FROM operaciones WHERE cliente_id = ? AND creado >= ? ORDER BY creado", (cli["id"], desde))
+    envios = db.todos("SELECT t.*, d.nombre AS de_nombre, x.nombre AS a_nombre FROM transferencias t JOIN clientes d ON d.id = t.de_cliente"
+                      " JOIN clientes x ON x.id = t.a_cliente WHERE (t.de_cliente = ? OR t.a_cliente = ?) AND t.ts >= ? ORDER BY t.ts",
+                      (cli["id"], cli["id"], desde))
+    otras = db.todos("SELECT * FROM alertas_aml WHERE cliente_id = ? AND id != ? ORDER BY creada DESC LIMIT 20", (cli["id"], aid))
+    auditoria.registrar("aml.expediente", f"cliente:{cli['id']}", {"texto": f"Abrió el expediente de la alerta antilavado #{aid} de {cli['nombre']}."})
+    from .formato import f_fecha
+    from .tiempo import ahora
+    return render_template("equipo/expediente_aml.html", a=a, cli=cli, u=u, ops=ops, envios=envios, otras=otras, reglas=aml.REGLAS,
+                           niveles=aml.NIVELES, ahora_txt=f_fecha(ahora()))
 
 
 @bp.post("/clientes/<int:cid>/diligencia")

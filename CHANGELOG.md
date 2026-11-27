@@ -30,6 +30,12 @@ Mejoras propuestas en el informe de la 0.30 que no dependen de un proveedor exte
 - **Vencimiento de órdenes programadas:** 1, 7, 30 o 90 días para límite, stop, OCO y stop dinámico. Al vencer se cancelan solas (la OCO entera), se libera lo reservado y se avisa.
 - **Alertas por indicador** con velas de 1 hora del historial de la plataforma: cruce alcista o bajista de las medias de 7 y 25 horas y RSI de 14 horas en sobrecompra o sobreventa (nivel elegible). Si no hay historial suficiente, no se crean; cada aviso aclara que es un dato técnico y no una recomendación.
 
+### Cumplimiento y permisos
+- **Reglas antilavado ajustables** (Equipo › Antilavado › Ajustar): cantidad y ventana del fraccionamiento, monto, porcentaje y plazo de la entrada y salida rápida, y destinatarios de los envíos múltiples, con rango permitido. Cada cambio pasa por control dual con motivo y queda en la bitácora; el panel muestra los valores vigentes.
+- **Expediente para el reporte de operación sospechosa:** página imprimible por alerta con los datos del cliente, sus movimientos y transferencias de 90 días y otras alertas. Es un borrador interno: el formato y el canal oficiales los define SEPRELAD. Solo lo abre quien ve datos sensibles y cada consulta queda registrada.
+- **Matriz de permisos editable** (Administración › Permisos): casillas por rol con motivo y control dual. Administración conserva siempre todos los permisos y no se pueden cambiar desde ahí editar permisos, gestionar usuarios ni autorizar, para no debilitar el control dual.
+- **Barrido de autorización en las pruebas:** las 106 rutas se recorren como visitante, cliente, operaciones, cumplimiento y administración: ninguna da error y ninguna del equipo o de administración se abre para quien no corresponde.
+
 ## [0.30.0] - 2026-11-17
 
 Personalización e identidad. Los servicios financieros reales siguen deshabilitados; lo que se ejecuta en simulador se indica como tal.

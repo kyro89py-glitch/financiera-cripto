@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "macros.html" import ph with context %}
+{% block titulo %}Reglas antilavado{% endblock %}
+{% block contenido %}
+{{ ph("Reglas antilavado", "Parámetros de las alertas automáticas. Un cambio se aplica recién cuando otra persona de Cumplimiento o Administración lo autoriza.", volver=url_for('equipo.antilavado'), volver_txt="Antilavado") }}
+{% for p in pendientes %}<div class="flash warn">Pendiente de autorización: {{ p.resumen }} · <a href="{{ url_for('equipo.autorizaciones') }}">ver</a></div>{% endfor %}
+<form class="panel col" method="post">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <div class="reglas-g">{% for k, (t, d, mn, mx, unidad, defecto) in parametros.items() %}
+    <label class="field" for="r-{{ k }}">{{ t }}<span class="xs muted">{{ d }} Entre {{ mn }} y {{ '{:,}'.format(mx).replace(',', '.') }} {{ unidad }}; por defecto {{ defecto }}.</span>
+      <span class="con-prefijo"><input id="r-{{ k }}" name="{{ k }}" inputmode="numeric" value="{{ valores[k] }}" {{ 'disabled' if not puede('aml.reglas') }}><span>{{ unidad }}</span></span></label>{% endfor %}
+  </div>
+  <p class="xs muted">El umbral de monto alto se ajusta en Administración › Límites. Bajar los valores genera más alertas; subirlos puede dejar pasar operaciones sospechosas: documenta el criterio en el motivo.</p>
+  {% if puede('aml.reglas') %}
+  <label class="field" for="r-motivo">Motivo del cambio<input id="r-motivo" name="motivo" required minlength="5" maxlength="300" placeholder="Por ejemplo: ajuste según la evaluación de riesgo anual"></label>
+  <button class="btn primary" type="submit" style="align-self:flex-start">Pedir autorización</button>
+  {% endif %}
+</form>
+{% endblock %}

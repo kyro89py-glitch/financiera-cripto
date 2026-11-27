@@ -329,13 +329,26 @@ def limites():
                            pendientes=db.todos("SELECT * FROM autorizaciones WHERE accion = 'limites' AND estado = 'pendiente'"))
 
 
-@bp.get("/permisos")
+@bp.route("/permisos", methods=["GET", "POST"])
 @seguridad.requiere("panel.ver")
 def permisos():
+    if request.method == "POST":
+        if not seguridad.puede("permisos.editar"):
+            abort(403)
+        from . import autorizaciones as aut
+        matriz = {p: [r for r in seguridad.ROLES_EQUIPO if r == "admin" or request.form.get(f"{p}|{r}")]
+                  for p in seguridad.PERMISOS if p not in seguridad.PERMISOS_FIJOS}
+        try:
+            aut.solicitar("permisos", {"matriz": matriz}, request.form.get("motivo"), g.usuario)
+            flash("Pedido registrado: los permisos cambian cuando otra persona lo autorice.", "ok")
+        except aut.ErrorAutorizacion as e:
+            flash(str(e), "error")
+        return redirect(url_for("admin.permisos"))
     equipo = db.todos("SELECT nombre, email, rol, activo, totp_secreto IS NOT NULL AS dos_pasos, ultimo_ingreso FROM usuarios"
                       " WHERE rol != 'cliente' ORDER BY rol, nombre")
-    return render_template("admin/permisos.html", permisos=seguridad.PERMISOS, descripcion=seguridad.DESCRIPCION_PERMISOS,
-                           roles=seguridad.ROLES_EQUIPO, equipo=equipo)
+    return render_template("admin/permisos.html", permisos=seguridad.matriz_permisos(), descripcion=seguridad.DESCRIPCION_PERMISOS,
+                           roles=seguridad.ROLES_EQUIPO, equipo=equipo, fijos=seguridad.PERMISOS_FIJOS, base=seguridad.PERMISOS,
+                           pendientes=db.todos("SELECT * FROM autorizaciones WHERE accion = 'permisos' AND estado = 'pendiente'"))
 
 
 @bp.get("/panel/reporte.csv", endpoint="reporte")

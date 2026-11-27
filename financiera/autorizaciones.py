@@ -83,10 +83,77 @@ def _comision_ejecutar(d, solicitante):
         (f"; {len(r.get('errores', []))} con error" if r.get("errores") else "") + "."
 
 
+def _aml_validar(d):
+    from . import antilavado
+    cambios, partes = {}, []
+    for k, v in (d.get("cambios") or {}).items():
+        if k not in antilavado.PARAMETROS:
+            raise ErrorAutorizacion("Parámetro desconocido.")
+        t, _, mn, mx, unidad, _ = antilavado.PARAMETROS[k]
+        if not isinstance(v, int) or not mn <= v <= mx:
+            raise ErrorAutorizacion(f"{t}: elige un valor entre {mn} y {mx} {unidad}.")
+        if antilavado.parametro(k) != v:
+            cambios[k] = v
+            partes.append(f"{t}: de {antilavado.parametro(k)} a {v} {unidad}")
+    if not cambios:
+        raise ErrorAutorizacion("No hay cambios: los valores son los vigentes.")
+    return {"cambios": cambios}, "Cambiar reglas antilavado — " + "; ".join(partes)
+
+
+def _aml_ejecutar(d, solicitante):
+    from . import antilavado
+    for k, v in d["cambios"].items():
+        db.ejecutar("INSERT INTO ajustes (clave, valor, ts, por) VALUES (?, ?, ?, ?) ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor,"
+                    " ts = excluded.ts, por = excluded.por", ("aml." + k, str(v), ahora(), solicitante["id"]))
+        auditoria.registrar("aml.regla_cambiada", f"aml:{k}", {"texto": f"{antilavado.PARAMETROS[k][0]}: ahora {v} {antilavado.PARAMETROS[k][4]}."},
+                            usuario=solicitante)
+    return f"{len(d['cambios'])} parámetro(s) antilavado actualizados."
+
+
+def _permisos_validar(d):
+    from flask import g as _g
+    nueva = d.get("matriz") or {}
+    actual = seguridad.matriz_permisos()
+    cambios, partes = {}, []
+    for k, roles in nueva.items():
+        if k not in seguridad.PERMISOS or not isinstance(roles, list) or any(r not in seguridad.ROLES_EQUIPO for r in roles):
+            raise ErrorAutorizacion("Permiso o rol desconocido.")
+        if k in seguridad.PERMISOS_FIJOS:
+            if set(roles) | {"admin"} != actual[k]:
+                raise ErrorAutorizacion(f"El permiso «{seguridad.DESCRIPCION_PERMISOS.get(k, k)}» no se puede cambiar desde la matriz.")
+            continue
+        nuevo = set(roles) | {"admin"}
+        if nuevo != actual[k]:
+            cambios[k] = sorted(nuevo)
+            mas, menos = nuevo - actual[k], actual[k] - nuevo
+            partes.append(f"{k}: " + ", ".join([f"+{r}" for r in sorted(mas)] + [f"−{r}" for r in sorted(menos)]))
+    if not cambios:
+        raise ErrorAutorizacion("No hay cambios en la matriz de permisos.")
+    _g.pop("_permisos", None)
+    return {"cambios": cambios}, "Cambiar permisos — " + "; ".join(partes)
+
+
+def _permisos_ejecutar(d, solicitante):
+    import json as _json
+
+    from flask import g as _g
+    f = db.uno("SELECT valor FROM ajustes WHERE clave = 'permisos'")
+    vigente = _json.loads(f["valor"]) if f else {}
+    vigente.update(d["cambios"])
+    db.ejecutar("INSERT INTO ajustes (clave, valor, ts, por) VALUES ('permisos', ?, ?, ?) ON CONFLICT (clave) DO UPDATE SET valor = excluded.valor,"
+                " ts = excluded.ts, por = excluded.por", (_json.dumps(vigente, sort_keys=True), ahora(), solicitante["id"]))
+    _g.pop("_permisos", None)
+    auditoria.registrar("permisos.cambiados", "permisos", {"texto": "Matriz de permisos actualizada: " + "; ".join(
+        f"{k} → {', '.join(v)}" for k, v in d["cambios"].items())}, usuario=solicitante)
+    return f"{len(d['cambios'])} permiso(s) actualizados."
+
+
 ACCIONES = {
     "limites": ("Cambio de límites de operación", "limites.editar", _limites_validar, _limites_ejecutar),
     "usuario_estado": ("Alta o baja de un usuario del equipo", "usuarios.gestionar", _usuario_validar, _usuario_ejecutar),
     "comision": ("Cobro de la comisión de gestión", "comisiones.cobrar", _comision_validar, _comision_ejecutar),
+    "reglas_aml": ("Cambio de reglas antilavado", "aml.reglas", _aml_validar, _aml_ejecutar),
+    "permisos": ("Cambio de la matriz de permisos", "permisos.editar", _permisos_validar, _permisos_ejecutar),
 }
 
 

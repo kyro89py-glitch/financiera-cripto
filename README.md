@@ -15,13 +15,14 @@ Plataforma de inversión en criptomonedas para operar con clientes reales, con d
 - **Identidad y personalización (v0.30):** «Mi cuenta» con foto recortable, nombre de usuario único, identificador de cuenta, perfil público opcional sin datos financieros, correo con verificación, correcciones de datos verificados y cierre de cuenta con revisión, preferencias guardadas en la cuenta y centro de actividad.
 - **Más control para el cliente (v0.30):** notificaciones por tipo y canal, inicio con favoritos, accesos rápidos y vistas guardadas, gráfico de trading con dibujos, comparación, plantillas y anotaciones, estadísticas de operaciones (marcadas como simuladas cuando lo son), centro de transferencias con revisión previa, noticias y acontecimientos con fuente verificable y herramientas con simulador histórico.
 - **Administración con control dual (v0.30):** las acciones críticas las aprueba otra persona, incidencias con seguimiento, perfil completo del cliente con datos sensibles enmascarados y consulta registrada, y reporte de indicadores.
+- **Cobros, seguridad y transparencia (v0.31):** cobros con QR y pedidos de dinero, agenda de contactos, notificaciones push cifradas, ingreso con passkeys, stop dinámico y vencimiento de órdenes, alertas por indicadores, límites personales, certificado anual verificable, soporte en vivo, reglas antilavado y permisos editables con control dual, expediente para el ROS, prueba de pasivos verificable por cada cliente y fuentes de noticias con importación programada.
 - **Hecho para Paraguay:** depósitos y retiros en guaraníes con el tipo de cambio de la casa, compras automáticas para ahorrar de a poco, alertas de precio y un resumen anual de criptoactivos por cliente.
 - **Panel del equipo:** aprobación de operaciones con controles de cumplimiento y doble firma, fichas de clientes con legajo, revisión de documentos, conciliación de custodia, comisiones de gestión, bitácora inalterable, precios y usuarios.
 - **Ejecución en Binance:** al aprobar, las compras y ventas se envían como órdenes de mercado a Binance (o a su red de pruebas) y el libro se asienta con las cantidades, precios y comisiones reales. Sin Binance configurado, un simulador ejecuta al precio vigente.
 
 Es un sistema propio e independiente: corre en tu servidor y guarda todo en tu base de datos. Los únicos servicios externos son opcionales: Binance para ejecutar y cotizar, CoinGecko para los precios cuando no se usa Binance (también se cargan a mano) y un servidor de correo para los avisos por email.
 
-> **Estado:** versión 0.30, lista para pruebas internas con el equipo y para operar en la red de pruebas de Binance. Las transferencias a otras entidades y las notificaciones push están en modo demostración o pendientes de integración. Antes de recibir dinero de clientes lee [Antes de operar con dinero real](#antes-de-operar-con-dinero-real).
+> **Estado:** versión 0.31, lista para pruebas internas con el equipo y para operar en la red de pruebas de Binance. **No está lista para operar con dinero real.** Las transferencias a otras entidades están en modo demostración, la prueba de pasivos todavía no se compara con activos en custodia reales y el envío de push, la importación de noticias y los correos necesitan salida a internet desde el servidor. Antes de recibir dinero de clientes lee [Antes de operar con dinero real](#antes-de-operar-con-dinero-real).
 
 ---
 
@@ -204,6 +205,8 @@ Programa este comando todos los días y copia el archivo fuera del servidor (otr
 | `flask --app financiera respaldar destino.db` | Copia consistente de la base en caliente |
 | `flask --app financiera enviar-push` | Envía las notificaciones push pendientes (el servicio de precios en vivo ya lo hace en cada vuelta) |
 | `flask --app financiera noticias-importar URL --fuente "Medio"` | Importa en revisión los artículos de un canal RSS o Atom |
+| `flask --app financiera noticias-programadas` | Importa las fuentes registradas que ya cumplieron su frecuencia (el servicio de precios en vivo también lo hace) |
+| `flask --app financiera reservas-corte` | Genera un corte de la prueba de pasivos con los saldos de ese momento (conviene uno por mes) |
 
 ### Conectar Binance
 
@@ -266,6 +269,8 @@ El sistema registra y controla las operaciones, pero hay piezas del negocio que 
 5. **Contrato y textos legales.** El texto de condiciones y el aviso de riesgos del portal es un punto de partida: un abogado tiene que adaptarlo a tu figura legal antes de usarlo.
 6. **Escala.** SQLite rinde bien con un solo servidor y miles de clientes. Para más servidores conviene migrar a PostgreSQL.
 7. **Revisión externa.** Antes de lanzar, una auditoría de seguridad hecha por terceros, como una prueba de penetración.
+8. **Prueba de reservas.** La prueba de pasivos publica lo que se debe a los clientes según el libro; para que sea una prueba de reservas completa hay que publicar también los activos en custodia (bancos y billeteras) con evidencia verificable, idealmente revisada por un auditor.
+9. **Reporte de operación sospechosa.** El expediente que arma la plataforma es un borrador interno; el formato, el canal y los plazos los define SEPRELAD.
 
 ## Créditos
 

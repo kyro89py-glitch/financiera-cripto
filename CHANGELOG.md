@@ -2,9 +2,9 @@
 
 Este proyecto sigue [versionado semántico](https://semver.org/lang/es/). Las fechas son de Paraguay.
 
-## [0.31.0] - en curso
+## [0.31.0] - 2026-11-27
 
-Mejoras propuestas en el informe de la 0.30 que no dependen de un proveedor externo ni de una decisión de negocio.
+Mejoras propuestas en el informe de la 0.30 que no dependen de un proveedor externo ni de una decisión de negocio. Los servicios financieros reales siguen deshabilitados: las operaciones se ejecutan en el simulador y así se indica en cada pantalla y documento que lo involucra.
 
 ### Cobros con QR, pedidos de dinero y agenda
 - **Código QR para cobrar** (`/cliente/cobrar`), generado por la propia plataforma (sin servicios externos, compatible con la política de seguridad): lleva el @usuario o el identificador de cuenta y, si se quiere, monto y concepto. Se copia como enlace o se descarga en SVG. No incluye nombre completo, correo ni documento.

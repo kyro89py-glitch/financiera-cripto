@@ -239,6 +239,7 @@ def _alertas():
         v = vigentes()
         programadas.revisar(v)
         alertas.revisar(v)
+        alertas.revisar_indicadores()
     except Exception:  # una alerta rota no puede impedir que se actualicen los precios
         current_app.logger.exception("No se pudieron revisar las alertas de precio")
 

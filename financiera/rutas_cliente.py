@@ -198,17 +198,23 @@ def programada_crear():
     try:
         from .dinero import leer_precio
         monto = 0 if todo else leer_monto(request.form.get("monto"))
+        vence = programadas.vence_en(request.form.get("vence") or "")
+        if request.form.get("tipo") == "trailing":
+            programadas.crear_trailing(g.cliente, activo, request.form.get("lado"), request.form.get("trailing_pct"), monto, g.usuario,
+                                       todo=todo, vence=vence)
+            flash("Stop dinámico programado: el precio de activación acompaña al mercado y te avisamos cuando se ejecute.", "ok")
+            return redirect(_volver(activo) + ("" if request.form.get("volver") else "#programadas"))
         precio = leer_precio(request.form.get("precio"))
         if request.form.get("tipo") == "oco":
             stop = leer_precio(request.form.get("precio_stop"))
-            programadas.crear_oco(g.cliente, activo, request.form.get("lado"), precio, stop, monto, g.usuario, todo=todo)
+            programadas.crear_oco(g.cliente, activo, request.form.get("lado"), precio, stop, monto, g.usuario, todo=todo, vence=vence)
             flash("OCO programada: dos órdenes enlazadas. Cuando se active una, la otra se cancela sola.", "ok")
             return redirect(_volver(activo) + ("" if request.form.get("volver") else "#programadas"))
         regla = TIPOS_ORDEN.get((request.form.get("tipo"), request.form.get("lado")))
         vig = precios.vigentes().get(activo)
         if regla and vig and ((regla[0] == "menor" and precio >= vig["precio"]) or (regla[0] == "mayor" and precio <= vig["precio"])):
             raise operaciones.ErrorNegocio(regla[1])
-        programadas.crear(g.cliente, activo, request.form.get("lado"), precio, monto, g.usuario, todo=todo)
+        programadas.crear(g.cliente, activo, request.form.get("lado"), precio, monto, g.usuario, todo=todo, vence=vence)
         flash("Orden programada. Se ejecuta sola cuando el precio llegue a ese nivel y te avisamos.", "ok")
     except (ValueError, operaciones.ErrorNegocio) as e:
         flash(str(e), "error")
@@ -515,6 +521,17 @@ def plan_cancelar(pid):
 @bp.post("/alertas")
 def alerta_crear():
     activo = (request.form.get("activo") or "").upper()
+    tipo_ind, _, sentido_ind = (request.form.get("ind") or "").partition(":")
+    if request.form.get("tipo") in ("cruce", "rsi") or tipo_ind in ("cruce", "rsi"):
+        try:
+            alertas.crear_indicador(g.usuario, activo, tipo_ind or request.form.get("tipo"), sentido_ind or request.form.get("sentido"),
+                                    (request.form.get("umbral") or "").replace(",", ".").strip() or None)
+            flash(f"Listo: te avisamos cuando {activo} cumpla la condición del indicador. Es un dato técnico, no una recomendación.", "ok")
+        except ValueError:
+            flash("Escribe el nivel de RSI como número, por ejemplo 70.", "error")
+        except operaciones.ErrorNegocio as e:
+            flash(str(e), "error")
+        return redirect(_volver(activo) + "#alertas")
     if request.form.get("tipo") == "variacion":
         try:
             umbral = float((request.form.get("umbral") or "").replace(",", ".").replace("%", "").strip())

@@ -13,6 +13,34 @@ ESTADOS = {"abierta": ("info", "Abierta"), "ejecutada": ("ok", "Ejecutada"), "ca
 
 
 ORIGENES = {"tp": "Toma de ganancia", "sl": "Corte de pérdida"}
+VENCIMIENTOS = {"": "Sin vencimiento", "1": "1 día", "7": "7 días", "30": "30 días", "90": "90 días"}
+
+
+def vence_en(dias):
+    """Fecha de vencimiento a partir de la opción elegida ('' = sin vencimiento)."""
+    from datetime import timedelta
+
+    from .tiempo import ahora_dt, iso
+    if not dias:
+        return None
+    if str(dias) not in VENCIMIENTOS:
+        raise operaciones.ErrorNegocio("Elige un vencimiento de la lista.")
+    return iso(ahora_dt() + timedelta(days=int(dias)))
+
+
+def _pct(pct):
+    try:
+        p = Decimal(str(pct).replace(",", "."))
+    except Exception:  # noqa: BLE001
+        raise operaciones.ErrorNegocio("Escribe la distancia en porcentaje, por ejemplo 5.") from None
+    if not Decimal("0.5") <= p <= Decimal("50"):
+        raise operaciones.ErrorNegocio("La distancia del stop dinámico tiene que estar entre 0,5 % y 50 %.")
+    return p
+
+
+def _nivel(extremo, pct, lado):
+    f = (1 - pct / 100) if lado == "venta" else (1 + pct / 100)
+    return Decimal(f"{extremo * f:.10g}")
 
 
 def nombre(o):
@@ -21,6 +49,9 @@ def nombre(o):
     origen = o["origen"] if "origen" in keys else None
     if origen in ORIGENES:
         return ORIGENES[origen]
+    if origen == "trailing":
+        pct = f"{Decimal(o['trailing_pct']):g}".replace(".", ",") if "trailing_pct" in keys and o["trailing_pct"] else ""
+        return f"Stop dinámico de {o['lado']} ({pct} %)"
     if o["lado"] == "compra":
         return "Compra límite" if o["condicion"] == "menor" else "Compra si sube"
     return "Venta límite" if o["condicion"] == "mayor" else "Stop (venta si baja)"
@@ -89,7 +120,7 @@ def _describir(cliente, o, activo, monto_cent, todo, cantidad):
     return f"{nombre(o).lower()} de {activo} a {fmt_precio(Decimal(o['precio']))}{cuanto}"
 
 
-def crear(cliente, activo, lado, precio, monto_cent, usuario, todo=False, ts=None, cantidad=None, origen=None):
+def crear(cliente, activo, lado, precio, monto_cent, usuario, todo=False, ts=None, cantidad=None, origen=None, vence=None):
     vig = _base(cliente, activo, lado)
     if precio <= 0 or precio == vig["precio"]:
         raise operaciones.ErrorNegocio("Elige un precio distinto del actual.")
@@ -99,9 +130,9 @@ def crear(cliente, activo, lado, precio, monto_cent, usuario, todo=False, ts=Non
     condicion = "menor" if precio < vig["precio"] else "mayor"
     ts = ts or ahora()
     with db.transaccion() as c:
-        oid = c.execute("INSERT INTO programadas (cliente_id, activo, lado, condicion, precio, monto_cent, todo, creado, cantidad, origen)"
-                        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (cliente["id"], activo, lado, condicion, str(precio), monto_cent,
-                                                                  1 if todo else 0, ts, cantidad, origen)).lastrowid
+        oid = c.execute("INSERT INTO programadas (cliente_id, activo, lado, condicion, precio, monto_cent, todo, creado, cantidad, origen, vence)"
+                        " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (cliente["id"], activo, lado, condicion, str(precio), monto_cent,
+                                                                     1 if todo else 0, ts, cantidad, origen, vence)).lastrowid
         o = {"lado": lado, "condicion": condicion, "precio": str(precio), "origen": origen}
         auditoria.registrar("programada.creada", f"programada:{oid}",
                             {"texto": f"{cliente['nombre']} programó una orden: " + _describir(cliente, o, activo, monto_cent, todo, cantidad) + "."},
@@ -109,7 +140,33 @@ def crear(cliente, activo, lado, precio, monto_cent, usuario, todo=False, ts=Non
     return oid
 
 
-def crear_oco(cliente, activo, lado, precio_limite, precio_stop, monto_cent, usuario, todo=False, cantidad=None, proteccion=False, ts=None):
+def crear_trailing(cliente, activo, lado, pct, monto_cent, usuario, todo=False, cantidad=None, vence=None, ts=None):
+    """Stop dinámico: el precio de activación acompaña al mercado a una distancia fija.
+
+    Venta: sigue al precio máximo y vende si cae `pct` % desde ese máximo (protege ganancias sin fijar un techo).
+    Compra: sigue al precio mínimo y compra si sube `pct` % desde ese mínimo (entra cuando termina una baja)."""
+    vig = _base(cliente, activo, lado)
+    pct = _pct(pct)
+    actual = Decimal(vig["precio"])
+    nivel = _nivel(actual, pct, lado)
+    if lado == "compra":
+        todo = False
+    monto_cent, todo = _saldo(cliente, activo, lado, monto_cent, todo, min(nivel, actual), cantidad, vig)
+    ts = ts or ahora()
+    with db.transaccion() as c:
+        oid = c.execute("INSERT INTO programadas (cliente_id, activo, lado, condicion, precio, monto_cent, todo, creado, cantidad, origen,"
+                        " trailing_pct, extremo, vence) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'trailing', ?, ?, ?)",
+                        (cliente["id"], activo, lado, "menor" if lado == "venta" else "mayor", str(nivel), monto_cent, 1 if todo else 0, ts,
+                         cantidad, str(pct), str(actual), vence)).lastrowid
+        cuanto = fmt_unidades(cantidad, activo) if cantidad else ("todo lo que tiene" if todo else fmt_usd(monto_cent))
+        auditoria.registrar("programada.creada", f"programada:{oid}",
+                            {"texto": f"{cliente['nombre']} programó un stop dinámico de {lado} de {activo} por {cuanto} a {pct:g} % "
+                                      f"(se activa hoy en {fmt_precio(nivel)})."}, usuario=usuario, ts=ts)
+    return oid
+
+
+def crear_oco(cliente, activo, lado, precio_limite, precio_stop, monto_cent, usuario, todo=False, cantidad=None, proteccion=False, ts=None,
+              vence=None):
     """Dos órdenes enlazadas: la primera que se ejecuta cancela la otra.
 
     Venta: límite por encima del precio actual (toma de ganancia) y stop por debajo (corte de pérdida).
@@ -135,9 +192,9 @@ def crear_oco(cliente, activo, lado, precio_limite, precio_stop, monto_cent, usu
         for precio, origen in ((precio_limite, origenes[0]), (precio_stop, origenes[1])):
             condicion = "menor" if precio < actual else "mayor"
             ids.append(c.execute(
-                "INSERT INTO programadas (cliente_id, activo, lado, condicion, precio, monto_cent, todo, creado, cantidad, origen, grupo)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (cliente["id"], activo, lado, condicion, str(precio), monto_cent,
-                                                             1 if todo else 0, ts, cantidad, origen, grupo)).lastrowid)
+                "INSERT INTO programadas (cliente_id, activo, lado, condicion, precio, monto_cent, todo, creado, cantidad, origen, grupo, vence)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)", (cliente["id"], activo, lado, condicion, str(precio), monto_cent,
+                                                                1 if todo else 0, ts, cantidad, origen, grupo, vence)).lastrowid)
         cuanto = (f"{fmt_unidades(cantidad, activo)}" if cantidad else ("todo lo que tiene" if todo else fmt_usd(monto_cent)))
         auditoria.registrar("programada.oco", f"programada:{ids[0]}",
                             {"texto": f"{cliente['nombre']} programó una OCO de {lado} de {activo} por {cuanto}: límite "
@@ -176,11 +233,28 @@ def revisar(vigentes, ts=None, precios_usar=None):
     """Ejecuta las órdenes cuyo precio se alcanzó. Devuelve (ejecutadas, fallidas)."""
     ts = ts or ahora()
     hechas = fallidas = 0
+    # 1) las que vencieron sin activarse se cancelan (una OCO vence entera)
+    for o in db.todos("SELECT * FROM programadas WHERE estado = 'abierta' AND vence IS NOT NULL AND vence <= ?", (ts,)):
+        if db.ejecutar("UPDATE programadas SET estado = 'cancelada', resuelta_ts = ?, nota = 'Venció sin activarse' WHERE id = ? AND estado = 'abierta'",
+                       (ts, o["id"])).rowcount:
+            cli = db.uno("SELECT usuario_id FROM clientes WHERE id = ?", (o["cliente_id"],))
+            if cli["usuario_id"] and not (o["grupo"] and o["origen"] in ("sl", "oco") and o["id"] != db.uno(
+                    "SELECT MIN(id) AS m FROM programadas WHERE grupo = ?", (o["grupo"],))["m"]):
+                notificaciones.notificar(cli["usuario_id"], f"Venció tu orden programada: {nombre(o).lower()} de {o['activo']}. "
+                                         "Se liberó lo que tenía reservado.", f"/trading/{o['activo']}", ts=ts, categoria="precios")
     for o in db.todos("SELECT * FROM programadas WHERE estado = 'abierta' ORDER BY id"):
         p = vigentes.get(o["activo"])
         if not p:
             continue
         objetivo, actual = Decimal(o["precio"]), Decimal(p["precio"])
+        if o["origen"] == "trailing" and o["trailing_pct"]:
+            # 2) el stop dinámico acompaña al mejor precio visto
+            extremo = Decimal(o["extremo"] or o["precio"])
+            mejor = max(extremo, actual) if o["lado"] == "venta" else min(extremo, actual)
+            if mejor != extremo:
+                nuevo = _nivel(mejor, Decimal(o["trailing_pct"]), o["lado"])
+                db.ejecutar("UPDATE programadas SET extremo = ?, precio = ? WHERE id = ? AND estado = 'abierta'", (str(mejor), str(nuevo), o["id"]))
+                objetivo = nuevo
         if not ((o["condicion"] == "menor" and actual <= objetivo) or (o["condicion"] == "mayor" and actual >= objetivo)):
             continue
         if db.uno("SELECT estado FROM programadas WHERE id = ?", (o["id"],))["estado"] != "abierta":

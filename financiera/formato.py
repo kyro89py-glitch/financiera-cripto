@@ -282,6 +282,8 @@ def init_app(app):
     from .transferencias import ocultar
     from . import seguridad as _seg
     app.jinja_env.globals["puede"] = _seg.puede
+    from . import alertas as _alertas
+    app.jinja_env.globals["describir_alerta"] = _alertas.describir
     app.jinja_env.globals.update(en_gs=en_gs, cambios_pyg=guarani.cambios, ocultar=ocultar,
                                  ahora_local=lambda: datetime.now(zona()), idem=_idem, tema_actual=tema_actual)
     app.jinja_env.globals.update(ROLES=ROLES, ESTADOS=ESTADOS, KYC=KYC, PERFILES=PERFILES, TIPOS_OP=TIPOS_OP,

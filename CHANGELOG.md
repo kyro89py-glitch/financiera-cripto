@@ -25,6 +25,11 @@ Mejoras propuestas en el informe de la 0.30 que no dependen de un proveedor exte
 - **Verificación completa en el servidor y sin bibliotecas externas:** CBOR, desafío de un solo uso con vencimiento, origen, dominio del sitio, presencia y verificación de la persona, y firma ES256, Ed25519 o RS256 con la clave pública guardada. Un contador que retrocede se toma como posible copia: se rechaza, se registra y se avisa. Solo se guarda la parte pública; el identificador que recibe el dispositivo no revela el id interno ni el correo.
 - Probado con un autenticador de software (tres algoritmos y ataques: otro origen, otro sitio, sin verificación, firma alterada, desafío reutilizado, contador repetido) y de punta a punta en Chrome con un autenticador virtual.
 
+### Órdenes y alertas
+- **Stop dinámico (trailing stop):** de venta, sigue al precio máximo y vende si cae el porcentaje elegido (0,5 % a 50 %); de compra, sigue al mínimo y compra si sube ese porcentaje. El nivel se actualiza solo y se ve en las órdenes abiertas junto al extremo que sigue.
+- **Vencimiento de órdenes programadas:** 1, 7, 30 o 90 días para límite, stop, OCO y stop dinámico. Al vencer se cancelan solas (la OCO entera), se libera lo reservado y se avisa.
+- **Alertas por indicador** con velas de 1 hora del historial de la plataforma: cruce alcista o bajista de las medias de 7 y 25 horas y RSI de 14 horas en sobrecompra o sobreventa (nivel elegible). Si no hay historial suficiente, no se crean; cada aviso aclara que es un dato técnico y no una recomendación.
+
 ## [0.30.0] - 2026-11-17
 
 Personalización e identidad. Los servicios financieros reales siguen deshabilitados; lo que se ejecuta en simulador se indica como tal.

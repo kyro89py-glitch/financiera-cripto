@@ -144,7 +144,7 @@
     <div class="ch" style="margin:0"><h3>Alertas de precio</h3><span class="meta">te avisamos una vez</span></div>
     <p class="small muted">Te avisamos cuando {{ a.codigo }} llegue a un precio, o cuando suba o baje un porcentaje en 24 horas.</p>
     {% for x in alertas %}
-    <div class="item" style="padding:10px 0"><div class="grow"><div class="t num">{% if x.tipo == 'variacion' %}{{ "Sube" if x.sentido == 'sube' else "Baja" }} {{ ('%g'|format(x.umbral)).replace('.', ',') }} % en 24 h{% else %}{{ "Sube a" if x.sentido == 'sube' else "Baja a" }} {{ x.precio|precio }}{% endif %}</div><div class="d">Creada {{ x.creado|hace }}</div></div>
+    <div class="item" style="padding:10px 0"><div class="grow"><div class="t num">{% if x.tipo in ('cruce', 'rsi') %}{{ describir_alerta(x) }}{% elif x.tipo == 'variacion' %}{{ "Sube" if x.sentido == 'sube' else "Baja" }} {{ ('%g'|format(x.umbral)).replace('.', ',') }} % en 24 h{% else %}{{ "Sube a" if x.sentido == 'sube' else "Baja a" }} {{ x.precio|precio }}{% endif %}</div><div class="d">Creada {{ x.creado|hace }}</div></div>
       <form method="post" action="{{ url_for('cliente.alerta_borrar', aid=x.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="activo" value="{{ a.codigo }}"><button class="btn sm" type="submit">Quitar</button></form></div>
     {% endfor %}
     <form class="row" method="post" action="{{ url_for('cliente.alerta_crear') }}" style="align-items:flex-end">
@@ -159,6 +159,19 @@
       <label class="field" for="alerta-umbral" style="flex:1;min-width:110px">al menos (%)<input id="alerta-umbral" name="umbral" inputmode="decimal" autocomplete="off" placeholder="5" required></label>
       <button class="btn" type="submit">Crear alerta</button>
     </form>
+    <form class="row alerta-ind" method="post" action="{{ url_for('cliente.alerta_crear') }}" style="align-items:flex-end">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="activo" value="{{ a.codigo }}">
+      <label class="field" for="alerta-ind" style="flex:2;min-width:200px">Por indicador (velas de 1 hora)
+        <select id="alerta-ind" name="ind" data-alerta-ind>
+          <option value="cruce:sube">Cruce alcista: MA 7 cruza por encima de MA 25</option>
+          <option value="cruce:baja">Cruce bajista: MA 7 cruza por debajo de MA 25</option>
+          <option value="rsi:sube">RSI 14 llega a sobrecompra</option>
+          <option value="rsi:baja">RSI 14 llega a sobreventa</option>
+        </select></label>
+      <label class="field" for="alerta-rsi" style="flex:1;min-width:90px">Nivel RSI<input id="alerta-rsi" name="umbral" inputmode="decimal" autocomplete="off" placeholder="70 o 30"></label>
+      <button class="btn" type="submit">Crear alerta</button>
+    </form>
+    <p class="xs muted">Las alertas por indicador son datos técnicos calculados con el historial de precios de la plataforma; no son recomendaciones de compra o venta.</p>
   </section>
 </div>
 <section class="card flush">

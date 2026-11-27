@@ -709,8 +709,11 @@
       "stop-compra": "Compra si el precio sube hasta el nivel que elijas (para entrar cuando arranca una suba).",
       "stop-venta": "Vende si el precio baja hasta el nivel que elijas (para cortar una pérdida).",
       "oco-venta": "Dos ventas enlazadas: una toma la ganancia si sube y la otra corta la pérdida si baja. Al ejecutarse una, la otra se cancela.",
-      "oco-compra": "Dos compras enlazadas: una compra si baja al precio límite y otra si sube al stop. Al ejecutarse una, la otra se cancela."
+      "oco-compra": "Dos compras enlazadas: una compra si baja al precio límite y otra si sube al stop. Al ejecutarse una, la otra se cancela.",
+      "trailing-venta": "Vende si el precio cae ese porcentaje desde el máximo que alcance. Si sube, el stop sube con él; si baja, no se mueve.",
+      "trailing-compra": "Compra si el precio sube ese porcentaje desde el mínimo que alcance. Si baja, el stop baja con él."
     };
+    var campoTrailing = document.getElementById("campo-trailing"), campoVence = document.getElementById("campo-vence");
     var campoStop = document.getElementById("campo-stop"), prot = document.getElementById("proteccion");
     function elegirLado(l) {
       estadoOrden.lado = l; form.lado.value = l;
@@ -723,8 +726,10 @@
     function elegirTipo(t) {
       estadoOrden.tipo = t; form.tipo.value = t;
       document.querySelectorAll(".tipos [data-tipo]").forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-tipo") === t ? "true" : "false"); });
-      campoPrecio.hidden = t === "mercado";
+      campoPrecio.hidden = t === "mercado" || t === "trailing";
       campoStop.hidden = t !== "oco";
+      if (campoTrailing) campoTrailing.hidden = t !== "trailing";
+      if (campoVence) campoVence.hidden = t === "mercado";
       document.getElementById("campo-precio-txt").textContent = t === "oco" ? (estadoOrden.lado === "venta" ? "Toma de ganancia: precio límite (USD)" : "Precio límite (USD)") : "Precio de activación (USD)";
       document.getElementById("campo-stop-txt").textContent = estadoOrden.lado === "venta" ? "Corte de pérdida: precio stop (USD)" : "Precio stop (USD)";
       if (t === "oco" && D.precio) {
@@ -742,7 +747,7 @@
       calcular();
     }
     function precioRef() {
-      if (estadoOrden.tipo === "mercado") return D.precio;
+      if (estadoOrden.tipo === "mercado" || estadoOrden.tipo === "trailing") return D.precio;
       var p = leerNum(form.precio.value); return isFinite(p) && p > 0 ? p : D.precio;
     }
     calcular = function () {
@@ -754,7 +759,11 @@
     function validar() {
       var m = leerNum(form.monto.value), p = precioRef(), lado = estadoOrden.lado, tipo = estadoOrden.tipo;
       if (!(form.todo.value === "si") && !(isFinite(m) && m > 0)) return "Escribe el monto en dólares, por ejemplo 250 o 250,50.";
-      if (tipo !== "mercado") {
+      if (tipo === "trailing") {
+        var pc = leerNum(form.trailing_pct.value);
+        if (!(isFinite(pc) && pc >= 0.5 && pc <= 50)) return "La distancia del stop dinámico tiene que estar entre 0,5 % y 50 %.";
+        if (form.todo.value !== "si" && m < 10) return "El mínimo de una orden programada es de US$ 10.";
+      } else if (tipo !== "mercado") {
         var lp = leerNum(form.precio.value);
         if (!(isFinite(lp) && lp > 0)) return "Escribe el precio de activación.";
         var actual = D.precio;
@@ -802,16 +811,20 @@
       var err = validar();
       if (err) { errorEl.textContent = err; errorEl.hidden = false; return; }
       var m = leerNum(form.monto.value), p = precioRef(), tipo = estadoOrden.tipo, lado = estadoOrden.lado;
-      var nombres = { mercado: "Mercado", limite: "Límite", stop: "Stop", oco: "OCO (dos órdenes enlazadas)" };
+      var nombres = { mercado: "Mercado", limite: "Límite", stop: "Stop", oco: "OCO (dos órdenes enlazadas)", trailing: "Stop dinámico" };
+      var pcT = leerNum(form.trailing_pct.value), nivelT = D.precio * (lado === "venta" ? 1 - pcT / 100 : 1 + pcT / 100);
       var filas = [
         ["Par", D.activo + "/USD"],
         ["Operación", (lado === "compra" ? "Compra" : "Venta") + " · " + nombres[tipo]],
-        [tipo === "mercado" ? "Precio de referencia" : (tipo === "oco" ? "Precio límite" : "Precio de activación"), "US$ " + px(tipo === "mercado" ? D.precio : leerNum(form.precio.value))],
+        [tipo === "mercado" ? "Precio de referencia" : (tipo === "oco" ? "Precio límite" : (tipo === "trailing" ? "Se activaría hoy en" : "Precio de activación")),
+          "US$ " + px(tipo === "mercado" ? D.precio : (tipo === "trailing" ? nivelT : leerNum(form.precio.value)))],
         ["Monto", form.todo.value === "si" ? "Todo lo disponible (" + cant(D.disp_u / 1e8) + " " + D.activo + ")" : usd(m)],
         ["Cantidad estimada", form.todo.value === "si" ? cant(D.disp_u / 1e8) + " " + D.activo : "≈ " + cant(m / p) + " " + D.activo],
         ["Comisión estimada", (D.comision ? "≈ " + usd((form.todo.value === "si" ? D.disp_u / 1e8 * p : m) * D.comision / 100) : "Sin comisión") ]
       ];
       if (tipo === "oco") filas.splice(3, 0, ["Precio stop", "US$ " + px(leerNum(form.precio_stop.value))]);
+      if (tipo === "trailing") filas.splice(3, 0, ["Distancia", num(pcT, 2) + " % desde el " + (lado === "venta" ? "máximo" : "mínimo") + " que alcance"]);
+      if (tipo !== "mercado" && form.vence && form.vence.value) filas.push(["Vence", form.vence.options[form.vence.selectedIndex].text]);
       if (tipo === "mercado" && lado === "compra" && prot && (form.tp.value.trim() || form.sl.value.trim())) {
         if (form.tp.value.trim()) filas.push(["Toma de ganancia", "US$ " + px(leerNum(form.tp.value))]);
         if (form.sl.value.trim()) filas.push(["Corte de pérdida", "US$ " + px(leerNum(form.sl.value))]);

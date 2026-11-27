@@ -656,7 +656,7 @@ def trading(codigo):
              "expo": {"valor": ctx["expo"]["valor"], "total": ctx["expo"]["total"]} if ctx["expo"] else None}
     resp = current_app.make_response(render_template(
         "trading.html", a=a, vig=p, pares=pares, intervalo=intervalo, intervalos=velas.INTERVALOS, cli=cli, datos=datos,
-        favorito=codigo in _favoritos(), nombre_prog=programadas.nombre, simulador=exchange.modo() != "binance",
+        favorito=codigo in _favoritos(), nombre_prog=programadas.nombre, simulador=exchange.modo() != "binance", vencimientos=programadas.VENCIMIENTOS,
         precios_sim=precios.fuente() != "Binance" or (p and p["fuente"] in ("Simulado", "Datos de ejemplo")),
         comision=operaciones.comision_operacion_pct(), Decimal=Decimal, analisis=analisis.activo(codigo, p["precio"] if p else None),
         estados_prog=programadas.ESTADOS, **ctx))
@@ -712,6 +712,7 @@ def moneda(codigo):
         ctx["planes"] = planes.del_cliente(cli["id"], codigo)
         ctx["programadas"] = programadas.del_cliente(cli["id"], codigo, solo_abiertas=False, limite=8)
         ctx["nombre_prog"], ctx["estados_prog"] = programadas.nombre, programadas.ESTADOS
+        ctx["vencimientos"] = programadas.VENCIMIENTOS
     if cli:
         ten = cartera.tenencias(cli["id"])
         filas, total = cartera.posiciones(cli["id"], None, ten)

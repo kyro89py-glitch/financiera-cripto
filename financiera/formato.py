@@ -55,6 +55,7 @@ ICONOS = {
 ICONOS["trading"] = ('<path d="M7 3v4M7 17v4M17 3v7M17 18v3"/><rect x="5" y="7" width="4" height="10" rx="1"/>'
                      '<rect x="15" y="10" width="4" height="8" rx="1"/>')
 ICONOS["retiro"] = '<circle cx="12" cy="12" r="8.5"/><path d="M12 8v8M8.5 12.5L12 16l3.5-3.5"/>'
+ICONOS["huella"] = '<path d="M12 11v3a8 8 0 0 1-1.5 4.6M8.5 8.8A4 4 0 0 1 16 11v1.5c0 1.6-.3 3.2-.9 4.7M5 15.5c.6-1.4 1-2.9 1-4.5a6 6 0 0 1 9.4-4.9M18.7 9A6 6 0 0 1 18 11v2M12 21c1-1.6 1.7-3.3 2-5.1"/>'
 ICONOS["check"] = '<path d="m5 12.5 4.5 4.5L19 7.5"/>'
 ICONOS["cerrar"] = '<path d="M6 6l12 12M18 6 6 18"/>'
 ICONOS["camara"] = '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'

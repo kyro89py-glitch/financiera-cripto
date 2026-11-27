@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% from "macros.html" import escena3d with context %}
 {% block titulo %}Ingresar{% endblock %}
-{% block cabeza %}<script src="{{ url_for('static', filename='js/escena3d.js') }}?v={{ VERSION }}" defer></script>{% endblock %}
+{% block cabeza %}<script src="{{ url_for('static', filename='js/escena3d.js') }}?v={{ VERSION }}" defer></script><script src="{{ url_for('static', filename='js/passkeys.js') }}?v={{ VERSION }}" defer></script>{% endblock %}
 {% block layout %}
 <div class="login">
   <section class="marca">
@@ -39,6 +39,11 @@
           <input id="clave" name="clave" type="password" autocomplete="current-password" required>
         </label>
         <button class="btn primary block" type="submit">Ingresar</button>
+        <div class="o-passkey" data-passkey-ingreso hidden>
+          <span class="o-sep"><span>o</span></span>
+          <button class="btn block" type="button" data-passkey-entrar>{{ icono('huella') }}Ingresar con passkey</button>
+          <p class="xs muted" data-passkey-estado role="status"></p>
+        </div>
       </form>
       <p class="small muted" style="text-align:center;margin-top:14px">¿No tienes cuenta? <a href="{{ url_for('auth.abrir_cuenta') }}">Ábrela en minutos</a></p>
       <p class="small" style="text-align:center"><a href="{{ url_for('auth.recuperar') }}">¿Olvidaste tu contraseña?</a></p>

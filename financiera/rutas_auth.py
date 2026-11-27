@@ -80,6 +80,82 @@ def ingresar():
                            vencida=g.get("sesion_vencida"))
 
 
+@bp.post("/ingresar/passkey/opciones")
+def passkey_opciones_ingreso():
+    limites.exigir(("passkey_ip", limites.ip()))
+    from . import passkeys
+    return passkeys.opciones_ingreso()
+
+
+@bp.post("/ingresar/passkey")
+def passkey_ingreso():
+    """Ingreso con passkey: firma verificada en el servidor; vale como contraseña y segundo factor a la vez."""
+    limites.exigir(("ingreso_ip", limites.ip()))
+    from . import passkeys
+    datos = request.get_json(silent=True) or {}
+    try:
+        u, pk = passkeys.verificar_ingreso(datos.get("credencial"))
+    except passkeys.ErrorPasskey as e:
+        auditoria.registrar("ingreso.fallido", None, {"texto": f"Intento de ingreso con passkey rechazado: {e}"}, usuario=None, actor="passkey")
+        return {"error": str(e)}, 400
+    if _bloqueado(u) or not u["activo"]:
+        return {"error": "La cuenta no está disponible para ingresar. Si crees que es un error, contáctanos."}, 403
+    siguiente = _seguro(datos.get("siguiente") or "")
+    seguridad.iniciar_sesion(u)
+    db.ejecutar("UPDATE usuarios SET fallos = 0, bloqueado_hasta = NULL, ultimo_ingreso = ? WHERE id = ?", (ahora(), u["id"]))
+    auditoria.registrar("ingreso.ok", f"usuario:{u['id']}", {"texto": f"Ingresó {u['email']} con la passkey «{pk['nombre']}»."}, usuario=u)
+    return {"ir": siguiente or _destino(u)}
+
+
+@bp.post("/cuenta/passkeys/opciones")
+def passkey_opciones_registro():
+    if not g.get("usuario"):
+        return {"error": "sesion"}, 401
+    limites.exigir(("passkey", f"u{g.usuario['id']}"))
+    from . import passkeys
+    datos = request.get_json(silent=True) or {}
+    u = db.uno("SELECT * FROM usuarios WHERE id = ?", (g.usuario["id"],))
+    if not seguridad.verificar_clave(u["clave_hash"], datos.get("clave") or ""):
+        return {"error": "La contraseña no es correcta."}, 400
+    if u["totp_secreto"] and seguridad.totp_verificar(u["totp_secreto"], datos.get("codigo") or "", u["totp_ultimo"]) is None:
+        return {"error": "El código de verificación no es correcto."}, 400
+    try:
+        return passkeys.opciones_registro(u)
+    except passkeys.ErrorPasskey as e:
+        return {"error": str(e)}, 400
+
+
+@bp.post("/cuenta/passkeys")
+def passkey_registrar():
+    if not g.get("usuario"):
+        return {"error": "sesion"}, 401
+    from . import passkeys
+    datos = request.get_json(silent=True) or {}
+    try:
+        passkeys.registrar(g.usuario, datos.get("credencial"), datos.get("nombre"))
+    except passkeys.ErrorPasskey as e:
+        return {"error": str(e)}, 400
+    return {"ok": True}
+
+
+@bp.post("/cuenta/passkeys/<int:pid>/borrar")
+def passkey_borrar(pid):
+    r = seguridad.exigir_sesion()
+    if r:
+        return r
+    from . import passkeys
+    u = db.uno("SELECT * FROM usuarios WHERE id = ?", (g.usuario["id"],))
+    if not seguridad.verificar_clave(u["clave_hash"], request.form.get("clave") or ""):
+        flash("La contraseña no es correcta.", "error")
+    else:
+        try:
+            passkeys.borrar(u, pid)
+            flash("Passkey borrada.", "ok")
+        except passkeys.ErrorPasskey as e:
+            flash(str(e), "error")
+    return redirect(url_for("auth.seguridad") + "#passkeys")
+
+
 @bp.route("/ingresar/codigo", methods=["GET", "POST"])
 def codigo():
     pre = session.get("pre")
@@ -198,8 +274,9 @@ def seguridad_cuenta():
         secreto = cifrado.descifrar_texto(u["totp_pendiente"])
         enlace = seguridad.totp_enlace(secreto, u["email"])
     grupos = " ".join(secreto[i:i + 4] for i in range(0, len(secreto), 4)) if secreto else None
+    from . import passkeys
     return render_template("auth/seguridad.html", error=error, activa=bool(u["totp_secreto"]), secreto=grupos,
-                           enlace=enlace, obligatorio=obligatorio)
+                           enlace=enlace, obligatorio=obligatorio, passkeys=passkeys.de_usuario(u["id"]), algs=passkeys.ALGS)
 
 
 

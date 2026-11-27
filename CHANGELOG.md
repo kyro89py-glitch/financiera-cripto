@@ -20,6 +20,11 @@ Mejoras propuestas en el informe de la 0.30 que no dependen de un proveedor exte
 - Los avisos se encolan y los despacha el servicio de precios en vivo (o `flask enviar-push`); las suscripciones dadas de baja por el navegador se borran solas.
 - Probado con un servicio push simulado y un descifrador independiente; el envío a los servicios reales necesita que el servidor tenga salida a internet.
 
+### Passkeys
+- **Ingreso con passkey** (huella, rostro o PIN del dispositivo), sin escribir la contraseña. Se agregan desde Seguridad confirmando la contraseña (y el código de dos pasos si está activo); se ven con su fecha de alta y último uso y se borran con la contraseña. Cada alta y baja avisa por seguridad.
+- **Verificación completa en el servidor y sin bibliotecas externas:** CBOR, desafío de un solo uso con vencimiento, origen, dominio del sitio, presencia y verificación de la persona, y firma ES256, Ed25519 o RS256 con la clave pública guardada. Un contador que retrocede se toma como posible copia: se rechaza, se registra y se avisa. Solo se guarda la parte pública; el identificador que recibe el dispositivo no revela el id interno ni el correo.
+- Probado con un autenticador de software (tres algoritmos y ataques: otro origen, otro sitio, sin verificación, firma alterada, desafío reutilizado, contador repetido) y de punta a punta en Chrome con un autenticador virtual.
+
 ## [0.30.0] - 2026-11-17
 
 Personalización e identidad. Los servicios financieros reales siguen deshabilitados; lo que se ejecuta en simulador se indica como tal.

@@ -1306,3 +1306,11 @@ svg.qr{display:block;width:100%;height:auto}
 .cobrar-g > .card{align-self:start}
 .push-caja{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
 .push-lista{list-style:none;margin:0;padding:0}.push-lista li{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line);font-size:13.5px}
+/* Passkeys */
+.o-passkey{display:flex;flex-direction:column;gap:8px}.o-passkey[hidden]{display:none}
+.o-sep{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:12px}.o-sep::before,.o-sep::after{content:"";flex:1;height:1px;background:var(--line)}
+.pk-item{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.pk-ico{width:34px;height:34px;border-radius:10px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;flex:none}.pk-ico svg{width:18px;height:18px}
+.pk-nueva{border-top:1px solid var(--line);padding-top:12px}
+@media (max-width:600px){.pk-borrar{width:100%}.pk-borrar .input-sm{flex:1;width:auto}}
+.input-sm{background:var(--surface-2);border:1px solid var(--line-strong);border-radius:var(--r-sm);color:var(--ink);font:inherit;font-size:13px}

@@ -29,6 +29,8 @@ REGLAS = {
     "usuario_disp": (60, 600),
     "foto": (12, 3600),
     "push_prueba": (5, 600),
+    "passkey": (10, 600),
+    "passkey_ip": (60, 600),
     "correo": (5, 3600),
 }
 API_POR_MINUTO = 240

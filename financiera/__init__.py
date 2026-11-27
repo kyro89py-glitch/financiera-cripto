@@ -55,6 +55,8 @@ def create_app(config=None):
         # Notificaciones push: claves VAPID (si faltan, se generan y se guardan cifradas) y contacto para los servicios push.
         VAPID_PRIVADA=_secreto("VAPID_PRIVADA") or "", VAPID_CONTACTO=_env("VAPID_CONTACTO", ""),
         PUSH_HOSTS_EXTRA=_env("PUSH_HOSTS_EXTRA", ""),
+        # Passkeys: identificador del sitio (por defecto, el dominio de URL_PUBLICA o del pedido).
+        WEBAUTHN_RP_ID=_env("WEBAUTHN_RP_ID", ""),
         RETIRO_MAX_DIA_USD=int(_env("RETIRO_MAX_DIA_USD", "50000")),
         OFICINA_DIRECCION=_env("OFICINA_DIRECCION", ""),
         DEPOSITO_USDT_DIRECCION=_env("DEPOSITO_USDT_DIRECCION", ""),

@@ -242,6 +242,7 @@ Todas las opciones están comentadas en `.env.example`. Las principales:
 | `DOCUMENTO_MAX_MB` | Tamaño máximo de cada documento del legajo. |
 | `FOTOS_DIR` | Carpeta privada donde se guardan las fotos de perfil (fuera de la carpeta pública). |
 | `VAPID_PRIVADA` (o `VAPID_PRIVADA_FILE`), `VAPID_CONTACTO` | Claves para firmar las notificaciones push (PEM de curva P-256) y contacto para los servicios push. Sin clave, la plataforma genera una y la guarda cifrada. |
+| `WEBAUTHN_RP_ID` | Dominio para las passkeys (por defecto, el de `URL_PUBLICA`). Si cambia el dominio, las passkeys existentes dejan de servir. |
 | `CONTROL_DUAL` | `1` (por defecto): límites, altas y bajas del equipo y cobro de comisiones necesitan la aprobación de otra persona. |
 | `TRANSFERENCIAS_REALES` | `0` (por defecto): las transferencias a bancos y billeteras externas son solo una demostración. Se activa únicamente con un proveedor de pagos autorizado. |
 

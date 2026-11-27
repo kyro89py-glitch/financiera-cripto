@@ -256,6 +256,27 @@ class _Editar(Exception):
     pass
 
 
+class _CobroInvalido(Exception):
+    pass
+
+
+def _cobro_a_pagar(c, form, monto, todo):
+    """Si el envío paga un pedido de dinero, tiene que ir exactamente a quien lo pidió y por el monto pedido."""
+    if not str(form.get("cobro") or "").isdigit():
+        return None
+    from . import cobros
+    from . import transferencias as tr
+    try:
+        s = cobros.para_pagar(int(form["cobro"]), c)
+    except cobros.ErrorCobro as e:
+        raise _CobroInvalido(str(e)) from None
+    dest = tr.buscar(form.get("destino"), c["id"])
+    if todo or not dest or dest["id"] != s["de_cliente"] or monto != s["monto_cent"]:
+        raise _CobroInvalido("Para pagar el pedido, el envío tiene que ir a quien lo pidió y por el monto pedido. "
+                             "Si quieres enviar otra cosa, hazlo sin el pedido.")
+    return s
+
+
 @bp.route("/enviar", methods=["GET", "POST"])
 @limites.idempotente("enviar")
 def enviar():
@@ -269,6 +290,7 @@ def enviar():
             if form.get("accion") == "editar":  # vuelve del resumen al formulario con los datos cargados
                 raise _Editar
             monto = 0 if todo else leer_monto(form.get("monto"))
+            cobro = _cobro_a_pagar(c, form, monto, todo)
             if form.get("accion") == "revisar":  # paso 1: se valida todo y se muestra el resumen; todavía no se mueve nada
                 r = tr.preparar(c, form.get("destino"), form.get("activo"), monto, todo)
                 return render_template("cliente/enviar_revisar.html", r=r, form=form, dos_pasos=bool(g.usuario["totp_secreto"]),
@@ -276,6 +298,9 @@ def enviar():
             tid = tr.enviar(c, form.get("destino"), form.get("activo"), monto, g.usuario, form.get("clave"), form.get("codigo"),
                             nota=form.get("nota"), todo=todo)
             dest = tr.buscar(form.get("destino"), c["id"])
+            if cobro:
+                from . import cobros
+                cobros.marcar_pagada(cobro["id"], c, dest["id"], db.uno("SELECT valor_cent FROM transferencias WHERE id = ?", (tid,))["valor_cent"], tid)
             flash(f"Envío hecho a {tr.ocultar(dest['nombre']).rstrip('.')}. Ya lo tiene en su billetera.", "ok")
             return redirect(url_for("cliente.envio", tid=tid) if form.get("accion") == "confirmar" else url_for("cliente.enviar"))
         except ValueError:
@@ -284,17 +309,123 @@ def enviar():
             error = str(e)
         except _Editar:
             pass
+        except _CobroInvalido as e:
+            error = str(e)
         form.pop("clave", None)
         form.pop("codigo", None)
     if request.method == "GET" and request.args.get("a"):
         from . import cuenta as cuenta_mod
         a = request.args["a"].lstrip("@")[:20]
-        form = {"destino": a.upper() if cuenta_mod.leer_codigo(a) else "@" + a}
+        form = {"destino": a.upper() if cuenta_mod.leer_codigo(a) else "@" + a, "activo": "USD",
+                "monto": (request.args.get("m") or "")[:14], "nota": (request.args.get("c") or "")[:120]}
+    if request.method == "GET" and request.args.get("cobro", type=int):
+        from . import cobros
+        try:
+            s = cobros.para_pagar(request.args.get("cobro", type=int), c)
+            de = db.uno("SELECT usuario_id FROM clientes WHERE id = ?", (s["de_cliente"],))
+            from . import cuenta as cuenta_mod
+            u = db.uno("SELECT usuario FROM usuarios WHERE id = ?", (de["usuario_id"],))
+            form = {"destino": ("@" + u["usuario"]) if u["usuario"] else cuenta_mod.codigo(de["usuario_id"]), "activo": "USD",
+                    "monto": f"{s['monto_cent'] / 100:.2f}".replace(".", ","), "nota": s["concepto"] or "", "cobro": str(s["id"])}
+        except cobros.ErrorCobro as e:
+            error = str(e)
+    cobro_info = None
+    if form.get("cobro"):
+        from . import cobros
+        cobro_info = cobros.obtener(int(form["cobro"]) if str(form["cobro"]).isdigit() else 0, c["id"])
+    from . import cobros as cobros_mod
     filas, _ = cartera.posiciones(c["id"])
     return render_template("cliente/enviar.html", filas=filas, error=error, form=form, historial=tr.del_cliente(c["id"], 8),
                            demo=not current_app.config.get("TRANSFERENCIAS_REALES"),
                            hoy=tr.enviado_hoy(c["id"]), limite=tr.limite_dia(), dos_pasos=bool(g.usuario["totp_secreto"]),
-                           tengo={f["activo"]: f["valor"] for f in filas})
+                           tengo={f["activo"]: f["valor"] for f in filas}, cobro=cobro_info, agenda=cobros_mod.agenda(c["id"]))
+
+
+@bp.route("/cobrar", methods=["GET", "POST"])
+def cobrar():
+    """Cobrar: un QR propio (con monto y concepto opcionales) y pedidos de dinero a otros clientes."""
+    from . import cobros, qr
+    from . import transferencias as tr
+    from .dinero import fmt_usd
+    c, error, form = g.cliente, None, {}
+    if request.method == "POST":
+        form = request.form.to_dict()
+        try:
+            sid = cobros.pedir(c, g.usuario, form.get("destino"), leer_monto(form.get("monto")), form.get("concepto"))
+            flash("Pedido enviado. Te avisamos cuando lo paguen.", "ok")
+            return redirect(url_for("cliente.cobro", sid=sid))
+        except ValueError:
+            error = "Escribe el monto en dólares, por ejemplo 50 o 50,25."
+        except cobros.ErrorCobro as e:
+            error = str(e)
+    monto = None
+    if request.args.get("m"):
+        try:
+            monto = leer_monto(request.args["m"])
+            if not 100 <= monto <= tr.limite_dia():
+                monto, error = None, f"El monto del QR tiene que estar entre US$ 1 y {fmt_usd(tr.limite_dia())}."
+        except ValueError:
+            error = "Escribe el monto en dólares, por ejemplo 50 o 50,25."
+    concepto = " ".join((request.args.get("c") or "").split())[:60]
+    enlace = cobros.enlace_pago(g.usuario, monto, concepto)
+    return render_template("cliente/cobrar.html", qr_svg=qr.svg(enlace, "Código QR para pagarte"), enlace=enlace, monto=monto,
+                           concepto=concepto, ref=cobros.referencia(g.usuario), lista=cobros.lista(c["id"]), estados=cobros.ESTADOS,
+                           error=error, form=form, ocultar=tr.ocultar, verificado=c["kyc_estado"] == "verificado")
+
+
+@bp.get("/cobrar/qr.svg")
+def cobrar_qr():
+    from . import cobros, qr
+    try:
+        monto = leer_monto(request.args["m"]) if request.args.get("m") else None
+    except ValueError:
+        monto = None
+    svg = qr.svg(cobros.enlace_pago(g.usuario, monto, " ".join((request.args.get("c") or "").split())[:60]), "Código QR para pagarte")
+    return current_app.response_class(svg, mimetype="image/svg+xml",
+                                      headers={"Content-Disposition": 'attachment; filename="cobrar-qr.svg"'})
+
+
+@bp.route("/cobros/<int:sid>", methods=["GET", "POST"])
+def cobro(sid):
+    from . import cobros
+    from . import transferencias as tr
+    if request.method == "POST":
+        try:
+            cobros.resolver(sid, g.cliente, g.usuario, request.form.get("accion"))
+            flash("Listo.", "ok")
+        except cobros.ErrorCobro as e:
+            flash(str(e), "error")
+        return redirect(url_for("cliente.cobro", sid=sid))
+    s = cobros.obtener(sid, g.cliente["id"])
+    if not s:
+        abort(404)
+    return render_template("cliente/cobro.html", s=s, estados=cobros.ESTADOS, ocultar=tr.ocultar, soy_pagador=s["a_cliente"] == g.cliente["id"])
+
+
+@bp.get("/escanear")
+def escanear():
+    """Lector de QR con la cámara (si el navegador lo permite). Solo esta página habilita la cámara."""
+    resp = current_app.make_response(render_template("cliente/escanear.html"))
+    resp.headers["Permissions-Policy"] = "camera=(self), microphone=(), geolocation=()"
+    return resp
+
+
+@bp.post("/contactos")
+def contactos():
+    from . import cobros
+    f = request.form
+    try:
+        if f.get("accion") == "borrar":
+            cobros.borrar_contacto(g.cliente["id"], f.get("id", type=int))
+            flash("Contacto borrado.", "ok")
+        else:
+            d = cobros.guardar_contacto(g.cliente, f.get("destino"), f.get("alias"))
+            from . import transferencias as tr
+            flash(f"Guardaste a {tr.ocultar(d['nombre'])} como «{' '.join(f.get('alias', '').split())[:40]}».", "ok")
+    except cobros.ErrorCobro as e:
+        flash(str(e), "error")
+    volver = f.get("volver") or ""
+    return redirect(volver if volver.startswith("/cliente/") else url_for("cliente.transferencias"))
 
 
 @bp.get("/transferencias")
@@ -319,7 +450,9 @@ def transferencias():
                       " WHERE t.de_cliente = ? GROUP BY t.a_cliente ORDER BY ult DESC LIMIT 6", (c["id"],)):
         contactos.append({"nombre": tr.ocultar(f["nombre"]), "usuario": f["usuario"], "n": f["n"], "ult": f["ult"],
                           "a": f["usuario"] or (cuenta.codigo(f["usuario_id"]) if f["usuario_id"] else None)})
+    from . import cobros
     return render_template("cliente/transferencias.html", lista=lista, ver=ver, hoy=tr.enviado_hoy(c["id"]), limite=tr.limite_dia(),
+                           agenda=cobros.agenda(c["id"]), pedidos=cobros.pendientes_de_pago(c["id"]),
                            recibido=recibido, enviado=enviado, contactos=contactos, ocultar=tr.ocultar,
                            demo=not current_app.config.get("TRANSFERENCIAS_REALES"))
 
@@ -706,7 +839,13 @@ def envio(tid):
                " JOIN clientes a ON a.id = t.a_cliente WHERE t.id = ? AND (t.de_cliente = ? OR t.a_cliente = ?)", (tid, c["id"], c["id"]))
     if not t:
         abort(404)
-    return render_template("cliente/envio.html", t=t, sale=t["de_cliente"] == c["id"])
+    from . import cuenta as cuenta_mod
+    otro = db.uno("SELECT c.id, c.usuario_id, u.usuario FROM clientes c LEFT JOIN usuarios u ON u.id = c.usuario_id WHERE c.id = ?",
+                  (t["a_cliente"] if t["de_cliente"] == c["id"] else t["de_cliente"],))
+    ref = (("@" + otro["usuario"]) if otro["usuario"] else cuenta_mod.codigo(otro["usuario_id"])) if otro and otro["usuario_id"] else None
+    guardado = db.uno("SELECT alias FROM contactos WHERE cliente_id = ? AND destino_id = ?", (c["id"], otro["id"])) if otro else None
+    cobro = db.uno("SELECT id, concepto FROM solicitudes_pago WHERE transferencia_id = ?", (tid,))
+    return render_template("cliente/envio.html", t=t, sale=t["de_cliente"] == c["id"], otro_ref=ref, guardado=guardado, cobro=cobro)
 
 
 @bp.post("/operaciones/<int:opid>/cancelar")

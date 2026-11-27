@@ -2,6 +2,17 @@
 
 Este proyecto sigue [versionado semántico](https://semver.org/lang/es/). Las fechas son de Paraguay.
 
+## [0.31.0] - en curso
+
+Mejoras propuestas en el informe de la 0.30 que no dependen de un proveedor externo ni de una decisión de negocio.
+
+### Cobros con QR, pedidos de dinero y agenda
+- **Código QR para cobrar** (`/cliente/cobrar`), generado por la propia plataforma (sin servicios externos, compatible con la política de seguridad): lleva el @usuario o el identificador de cuenta y, si se quiere, monto y concepto. Se copia como enlace o se descarga en SVG. No incluye nombre completo, correo ni documento.
+- **Pagar con QR** (`/cliente/escanear`): lector con la cámara o desde una foto en los navegadores que lo permiten (solo esa página habilita la cámara); si no, la cámara del teléfono abre el enlace directo. El QR o el enlace solo **precargan** el envío: siempre hay revisión y contraseña.
+- **Pedir dinero:** con concepto, aviso a quien paga, pagar o rechazar, cancelar, vencimiento a los 7 días y sin duplicados. Un pedido solo pasa a «Pagado» cuando se ejecutó un envío a esa persona por ese monto exacto.
+- **Agenda de destinatarios** con alias, accesible desde el envío y desde cada comprobante; muestra solo el @usuario o el identificador, nunca el correo ni el documento.
+- Al iniciar sesión desde un enlace de cobro se conserva el monto y el concepto.
+
 ## [0.30.0] - 2026-11-17
 
 Personalización e identidad. Los servicios financieros reales siguen deshabilitados; lo que se ejecuta en simulador se indica como tal.

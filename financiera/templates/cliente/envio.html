@@ -14,8 +14,20 @@
     <div><dt>Qué se envió</dt><dd class="num">{{ t.cantidad|unidades(t.activo) }}</dd></div>
     <div><dt>Valor al enviar</dt><dd class="num">{{ t.valor_cent|usd }}</dd></div>
     {% if t.nota %}<div><dt>Concepto</dt><dd>«{{ t.nota }}»</dd></div>{% endif %}
+    {% if cobro %}<div><dt>Pago de un pedido</dt><dd><a href="{{ url_for('cliente.cobro', sid=cobro.id) }}">Ver el pedido</a></dd></div>{% endif %}
     <div><dt>Comisión</dt><dd>Sin comisión</dd></div>
   </dl>
   <p class="small muted">Los envíos entre clientes son inmediatos y no se pueden revertir. Si hubo un error, contacta a la otra persona o a nuestro equipo.</p>
 </section>
+{% if otro_ref %}
+<section class="card col" style="max-width:640px">
+  {% if guardado %}<p class="small">Está en tu agenda como <b>{{ guardado.alias }}</b>. <a href="{{ url_for('cliente.enviar', a=otro_ref) }}">Enviarle de nuevo</a></p>
+  {% else %}
+  <form method="post" action="{{ url_for('cliente.contactos') }}" class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="destino" value="{{ otro_ref }}"><input type="hidden" name="volver" value="{{ request.path }}">
+    <label class="field grow" for="alias">Guardar en tu agenda como<input id="alias" name="alias" maxlength="40" required minlength="2" placeholder="Ej.: Mamá, Juan del trabajo"></label>
+    <button class="btn" type="submit">Guardar contacto</button>
+  </form>{% endif %}
+</section>
+{% endif %}
 {% endblock %}

@@ -230,7 +230,8 @@ def requiere(permiso):
 
 def exigir_sesion():
     if not g.get("usuario"):
-        return redirect(url_for("auth.ingresar", siguiente=request.path))
+        destino = request.full_path if request.query_string else request.path  # conserva ?m=… de un enlace de cobro
+        return redirect(url_for("auth.ingresar", siguiente=destino))
     return None
 
 

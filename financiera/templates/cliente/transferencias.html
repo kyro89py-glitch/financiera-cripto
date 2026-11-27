@@ -17,9 +17,20 @@
     <dl class="mini-kpis"><div><dt>Enviado</dt><dd class="num down">{{ enviado|usd }}</dd></div><div><dt>Recibido</dt><dd class="num up">{{ recibido|usd }}</dd></div></dl></section>
   <section class="card trf-tipos">
     <a class="trf-op" href="{{ url_for('cliente.enviar') }}"><span>{{ icono('enviar') }}</span><div><b>A otra cuenta de la plataforma</b><small>Al instante y sin comisión</small></div></a>
+    <a class="trf-op" href="{{ url_for('cliente.cobrar') }}"><span>{{ icono('convertir') }}</span><div><b>Cobrar con QR o pedir dinero</b><small>{{ ('Tienes ' ~ pedidos ~ ' pedido' ~ ('s' if pedidos != 1 else '') ~ ' por pagar') if pedidos else 'Tu código para que te paguen' }}</small></div></a>
+    <a class="trf-op" href="{{ url_for('cliente.escanear') }}"><span>{{ icono('camara') }}</span><div><b>Pagar con QR</b><small>Escanea el código de otra persona</small></div></a>
     <a class="trf-op demo" href="{{ url_for('cliente.transferencia_externa') }}"><span>{{ icono('retiro') }}</span><div><b>A un banco o billetera externa</b><small>Demostración: todavía no habilitado</small></div></a>
   </section>
 </div>
+{% if agenda %}
+<section class="panel">
+  <header><h3>Tu agenda</h3><span class="meta">{{ agenda|length }} contacto{{ 's' if agenda|length != 1 }}</span></header>
+  <div class="agenda">{% for k in agenda %}
+    <div class="agenda-item"><a class="grow" href="{{ url_for('cliente.enviar', a=k.ref) }}"><b>{{ k.alias }}</b><span class="xs muted">{{ ocultar(k.nombre) }} · {{ k.ref }}</span></a>
+      <form method="post" action="{{ url_for('cliente.contactos') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="borrar"><input type="hidden" name="id" value="{{ k.id }}">
+        <button class="iconbtn" type="submit" aria-label="Borrar a {{ k.alias }} de la agenda" title="Borrar">{{ icono('cerrar') }}</button></form></div>{% endfor %}</div>
+</section>
+{% endif %}
 {% if contactos %}
 <section class="panel">
   <header><h3>Envías seguido a</h3></header>

@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% from "macros.html" import ph, pill with context %}
+{% block titulo %}Pedido de dinero{% endblock %}
+{% block contenido %}
+{% call ph(("Le pediste a " ~ ocultar(s.a_nombre)) if not soy_pagador else (ocultar(s.de_nombre) ~ " te pide"), s.creada|fecha, volver=url_for('cliente.cobrar'), volver_txt="Cobrar") %}{{ pill(estados[s.estado][0], estados[s.estado][1]) }}{% endcall %}
+<section class="card col" style="max-width:560px">
+  <div class="detalle-monto num">{{ s.monto_cent|usd }}</div>
+  <dl class="detalle">
+    <div><dt>Concepto</dt><dd>«{{ s.concepto }}»</dd></div>
+    <div><dt>{{ 'Pide' if soy_pagador else 'A' }}</dt><dd>{{ ocultar(s.de_nombre if soy_pagador else s.a_nombre) }}</dd></div>
+    <div><dt>Estado</dt><dd>{{ estados[s.estado][1] }}{% if s.resuelta %} · {{ s.resuelta|fecha }}{% endif %}</dd></div>
+    {% if s.estado == 'pendiente' %}<div><dt>Vence</dt><dd>{{ s.vence|fecha }}</dd></div>{% endif %}
+    {% if s.transferencia_id %}<div><dt>Pagado con</dt><dd><a href="{{ url_for('cliente.envio', tid=s.transferencia_id) }}">{{ "EN-%06d"|format(s.transferencia_id) }}</a></dd></div>{% endif %}
+  </dl>
+  {% if s.estado == 'pendiente' %}
+    {% if soy_pagador %}
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      <a class="btn primary" href="{{ url_for('cliente.enviar', cobro=s.id) }}">Pagar {{ s.monto_cent|usd }}</a>
+      <form method="post" data-confirmar="¿Rechazar el pedido de {{ s.monto_cent|usd }}?"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn" name="accion" value="rechazar" type="submit">Rechazar</button></form>
+    </div>
+    <p class="xs muted">Pagar abre un envío con estos datos: lo revisas y lo confirmas con tu contraseña. Si no conoces a esta persona, rechaza el pedido.</p>
+    {% else %}
+    <form method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn" name="accion" value="cancelar" type="submit">Cancelar pedido</button></form>
+    {% endif %}
+  {% endif %}
+</section>
+{% endblock %}

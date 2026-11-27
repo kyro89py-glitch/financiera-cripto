@@ -7,9 +7,11 @@
 {% if error %}<div class="flash error" role="alert">{{ error }}</div>{% endif %}
 <div class="g2 ancho-izq">
   <form class="card col enviar" method="post" action="{{ url_for('cliente.enviar') }}" autocomplete="off">
-    <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="idem" value="{{ form.idem or idem() }}"><input type="hidden" name="todo" value="{{ form.todo or '' }}"><input type="hidden" name="accion" value="revisar">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="idem" value="{{ form.idem or idem() }}"><input type="hidden" name="todo" value="{{ form.todo or '' }}"><input type="hidden" name="accion" value="revisar">{% if form.cobro %}<input type="hidden" name="cobro" value="{{ form.cobro }}">{% endif %}
     <ol class="pasos-env" aria-label="Pasos"><li class="on">Datos</li><li>Revisar y confirmar</li><li>Comprobante</li></ol>
-    <label class="field" for="destino">Para<input id="destino" name="destino" required value="{{ form.destino or '' }}" placeholder="@usuario, ID de cuenta, correo o cédula" autocomplete="off"></label>
+    {% if cobro %}<div class="flash info">Estás pagando el pedido de <b>{{ ocultar(cobro.de_nombre) }}</b> por <b class="num">{{ cobro.monto_cent|usd }}</b> («{{ cobro.concepto }}»). El envío tiene que ir a esa persona y por ese monto. <a href="{{ url_for('cliente.enviar') }}">Enviar otra cosa</a></div>{% endif %}
+    {% if agenda and not cobro %}<div class="agenda-chips" aria-label="Tus contactos">{% for k in agenda[:12] %}<a class="chip-dato" href="{{ url_for('cliente.enviar', a=k.ref) }}" title="{{ ocultar(k.nombre) }} · {{ k.ref }}">{{ k.alias }}</a>{% endfor %}</div>{% endif %}
+    <label class="field" for="destino">Para<input id="destino" name="destino" required value="{{ form.destino or '' }}"{{ ' readonly' if cobro }} placeholder="@usuario, ID de cuenta, correo o cédula" autocomplete="off"></label>
     <p class="small" id="destino-info" aria-live="polite"></p>
     <div class="form" style="grid-template-columns:1fr 1fr">
       <label class="field" for="env-activo">Moneda<select id="env-activo" name="activo">
@@ -21,6 +23,7 @@
     <label class="field" for="env-nota">Concepto <span class="xs muted">(opcional; lo ve quien recibe)</span><input id="env-nota" name="nota" maxlength="120" value="{{ form.nota or '' }}" placeholder="Ej.: devolución del almuerzo"></label>
     <dl class="resumen-orden"><div><dt>Comisión</dt><dd>Sin comisión</dd></div><div><dt>Límite diario</dt><dd class="num">{{ limite|usd(0) }} · hoy llevas {{ hoy|usd }}</dd></div></dl>
     <button class="btn primary block" type="submit" {{ 'disabled' if g.cliente.kyc_estado != 'verificado' }}>Revisar envío</button>
+    <p class="small row" style="gap:12px;flex-wrap:wrap"><a href="{{ url_for('cliente.escanear') }}">{{ icono('camara') }} Escanear un QR</a><a href="{{ url_for('cliente.cobrar') }}">{{ icono('convertir') }} Cobrar o pedir dinero</a></p>
     <p class="note">En el paso siguiente ves el resumen completo y confirmas con tu contraseña. Nada se mueve hasta que confirmes. Las monedas se envían tal cual, valuadas al precio del momento de confirmar.</p>
   </form>
   <section class="card flush">

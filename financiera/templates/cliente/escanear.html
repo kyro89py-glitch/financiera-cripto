@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "macros.html" import ph with context %}
+{% block titulo %}Pagar con QR{% endblock %}
+{% block cabeza %}<script src="{{ url_for('static', filename='js/cobros.js') }}?v={{ VERSION }}" defer></script>{% endblock %}
+{% block contenido %}
+{{ ph("Pagar con QR", "Apunta la cámara al código de quien te cobra. Se abre el envío con sus datos para que lo revises y confirmes.", volver=url_for('cliente.transferencias'), volver_txt="Transferencias") }}
+<section class="card col escaner" data-escaner data-base="{{ request.host_url.rstrip('/') }}">
+  <div class="escaner-vista"><video playsinline muted aria-label="Vista de la cámara"></video><span class="escaner-marco" aria-hidden="true"></span></div>
+  <p class="small" data-escaner-estado role="status">Toca «Activar cámara» para empezar.</p>
+  <div class="row" style="gap:8px;flex-wrap:wrap">
+    <button class="btn primary" type="button" data-escaner-iniciar>{{ icono('camara') }}Activar cámara</button>
+    <label class="btn"><input type="file" accept="image/*" data-escaner-foto hidden>{{ icono('subir') }}Leer desde una foto</label>
+  </div>
+</section>
+<section class="card col">
+  <h3>¿No funciona la cámara?</h3>
+  <p class="small">También puedes abrir el código con la cámara del teléfono (te lleva directo al envío) o escribir el @usuario o identificador de quien te cobra.</p>
+  <form method="get" action="{{ url_for('cliente.enviar') }}" class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end">
+    <label class="field grow" for="esc-a">@usuario o identificador<input id="esc-a" name="a" required placeholder="@usuario o FC…"></label>
+    <button class="btn" type="submit">Continuar</button>
+  </form>
+</section>
+{% endblock %}

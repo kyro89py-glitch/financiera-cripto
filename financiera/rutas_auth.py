@@ -679,6 +679,28 @@ def moneda(codigo):
                            maximo=current_app.config["ORDEN_MAXIMA_USD"], **ctx)
 
 
+@bp.get("/pagar/<ref>")
+def pagar(ref):
+    """Destino de un QR o enlace de cobro: abre el envío con el destinatario, el monto y el concepto cargados.
+    No mueve nada: el pago se confirma en el envío normal, con revisión y contraseña."""
+    r = seguridad.exigir_sesion()
+    if r:
+        return r
+    if g.usuario["rol"] != "cliente":
+        flash("Los cobros con QR son entre clientes.", "error")
+        return redirect(_destino(g.usuario))
+    q = {"a": ref[:21]}
+    try:
+        from .dinero import leer_monto
+        if request.args.get("m"):
+            q["m"] = f"{leer_monto(request.args['m'].replace('.', ',')) / 100:.2f}".replace(".", ",")
+    except ValueError:
+        pass
+    if request.args.get("c"):
+        q["c"] = request.args["c"][:60]
+    return redirect(url_for("cliente.enviar", **q))
+
+
 @bp.get("/herramientas")
 def herramientas():
     """Servicios financieros: conversor, calculadoras de comisiones, rentabilidad y riesgo, simulador con precios históricos y

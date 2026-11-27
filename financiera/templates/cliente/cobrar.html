@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% from "macros.html" import ph, pill, vacio with context %}
+{% block titulo %}Cobrar{% endblock %}
+{% block clase_app %} ancha{% endblock %}
+{% block cabeza %}<script src="{{ url_for('static', filename='js/cobros.js') }}?v={{ VERSION }}" defer></script>{% endblock %}
+{% block contenido %}
+{{ ph("Cobrar", "Muestra tu código QR para que te paguen o pide dinero a otro cliente. Nada se mueve hasta que la otra persona confirma el envío.", volver=url_for('cliente.transferencias'), volver_txt="Transferencias") }}
+{% if error %}<div class="flash error" role="alert">{{ error }}</div>{% endif %}
+<div class="cobrar-g">
+  <section class="card col cobrar-qr">
+    <h3>Tu código para que te paguen</h3>
+    <div class="qr-marco">{{ qr_svg|safe }}</div>
+    <div class="qr-dato"><b>{{ ref }}</b>{% if monto %} · <span class="num">{{ monto|usd }}</span>{% endif %}{% if concepto %} · «{{ concepto }}»{% endif %}</div>
+    <form method="get" class="form qr-form" style="grid-template-columns:1fr 1.4fr auto">
+      <label class="field" for="qr-m">Monto (opcional)<input id="qr-m" name="m" inputmode="decimal" value="{{ request.args.get('m', '') }}" placeholder="0,00"></label>
+      <label class="field" for="qr-c">Concepto (opcional)<input id="qr-c" name="c" maxlength="60" value="{{ concepto }}" placeholder="Ej.: Empanadas"></label>
+      <button class="btn" type="submit" style="align-self:end">Actualizar</button>
+    </form>
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      <button class="btn sm" type="button" data-copiar="{{ enlace }}">{{ icono('copiar') }}Copiar enlace</button>
+      <a class="btn sm ghost" href="{{ url_for('cliente.cobrar_qr', m=request.args.get('m') or none, c=concepto or none) }}">{{ icono('descargar') }}Descargar QR</a>
+    </div>
+    <p class="xs muted">Quien escanea el código abre un envío hacia ti con estos datos cargados; tiene que revisarlo y confirmarlo con su contraseña. El código no contiene tu nombre completo, correo ni documento.</p>
+  </section>
+  <section class="card col">
+    <h3>Pedir dinero</h3>
+    {% if not verificado %}<p class="small warn-txt">Para pedir dinero primero tenemos que verificar tu identidad.</p>{% endif %}
+    <form method="post" class="col">
+      <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+      <label class="field" for="p-destino">A quién<input id="p-destino" name="destino" required value="{{ form.destino or '' }}" placeholder="@usuario, ID de cuenta, correo o cédula"></label>
+      <div class="form" style="grid-template-columns:1fr 1.4fr">
+        <label class="field" for="p-monto">Monto en dólares<input id="p-monto" name="monto" inputmode="decimal" required value="{{ form.monto or '' }}" placeholder="0,00"></label>
+        <label class="field" for="p-concepto">Concepto<input id="p-concepto" name="concepto" required minlength="3" maxlength="120" value="{{ form.concepto or '' }}" placeholder="Ej.: Tu parte del regalo"></label>
+      </div>
+      <button class="btn primary" type="submit" {{ 'disabled' if not verificado }}>Enviar pedido</button>
+      <p class="xs muted">La otra persona recibe un aviso y puede pagarlo o rechazarlo. Vence a los 7 días.</p>
+    </form>
+  </section>
+</div>
+<section class="card flush">
+  <div class="ch"><h3>Pedidos</h3></div>
+  <div class="list">{% for s in lista %}{% set pido = s.de_cliente == g.cliente.id %}
+    <a class="item" href="{{ url_for('cliente.cobro', sid=s.id) }}"><span class="moneda-ico" style="--c:{{ 'var(--up)' if pido else 'var(--warn)' }}">{{ '↓' if pido else '↑' }}</span>
+      <div class="grow"><div class="t">{{ ('Le pediste a ' ~ ocultar(s.a_nombre)) if pido else (ocultar(s.de_nombre) ~ ' te pide') }}</div><div class="d">{{ s.creada|fecha }} · «{{ s.concepto }}»</div></div>
+      {{ pill(estados[s.estado][0], estados[s.estado][1]) }}<div class="amt num">{{ s.monto_cent|usd }}</div></a>
+  {% else %}{{ vacio('billetera', 'Todavía no hay pedidos de dinero.') }}{% endfor %}</div>
+</section>
+{% endblock %}

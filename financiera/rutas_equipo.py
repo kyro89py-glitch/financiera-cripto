@@ -3,7 +3,7 @@ import csv
 import io
 from decimal import Decimal
 
-from flask import Blueprint, Response, abort, current_app, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, Response, abort, current_app, flash, g, jsonify, redirect, render_template, request, url_for
 
 from datetime import timedelta
 
@@ -681,6 +681,7 @@ def soporte_consulta(cid):
     q = db.uno("SELECT q.*, u.nombre, u.email FROM consultas q JOIN usuarios u ON u.id = q.usuario_id WHERE q.id = ?", (cid,))
     if not q:
         abort(404)
+    en_vivo = request.headers.get("X-Requested-With") == "fetch"
     if request.method == "POST":
         try:
             if request.form.get("accion") == "cerrar":
@@ -688,8 +689,25 @@ def soporte_consulta(cid):
                 flash("Consulta cerrada.", "ok")
             else:
                 sp.responder(cid, g.usuario, request.form.get("texto"), True)
-                flash("Respuesta enviada: el cliente recibe un aviso.", "ok")
+                if not en_vivo:
+                    flash("Respuesta enviada: el cliente recibe un aviso.", "ok")
         except sp.ErrorSoporte as e:
+            if en_vivo:
+                return jsonify({"error": str(e)}), 400
             flash(str(e), "error")
+        if en_vivo:
+            return jsonify({"ok": True})
         return redirect(url_for("equipo.soporte_consulta", cid=cid))
-    return render_template("cliente/consulta.html", q=q, mensajes=sp.mensajes(cid), categorias=sp.CATEGORIAS, estados=sp.ESTADOS, equipo=True)
+    sp.marcar_visto(cid, True)
+    return render_template("cliente/consulta.html", q=q, mensajes=sp.mensajes(cid), categorias=sp.CATEGORIAS, estados=sp.ESTADOS, equipo=True,
+                           sondeo=url_for("equipo.soporte_novedades", cid=cid))
+
+
+@bp.get("/soporte/<int:cid>/novedades.json")
+@seguridad.requiere("soporte.atender")
+def soporte_novedades(cid):
+    from . import soporte as sp
+    q = db.uno("SELECT * FROM consultas WHERE id = ?", (cid,))
+    if not q:
+        abort(404)
+    return jsonify(sp.novedades(q, request.args.get("desde", 0, type=int), g.usuario, True))

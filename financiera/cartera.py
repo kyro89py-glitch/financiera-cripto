@@ -245,6 +245,49 @@ def estado_cuenta(cliente, periodo):
             "ordenes": ordenes, "posiciones": filas}
 
 
+def anios_cliente(cliente):
+    from .formato import zona
+    ini = leer(cliente["creado"]).astimezone(zona()).year
+    return list(range(ahora_dt().astimezone(zona()).year, ini - 1, -1))
+
+
+def certificado(cliente, anio):
+    """Resumen anual de la cuenta para presentar a terceros: valores al inicio y al cierre, depósitos, retiros, envíos,
+    comisiones y, por moneda, compras, ventas y resultado realizado (costo promedio). Todo sale del libro de la plataforma."""
+    from datetime import datetime
+    from .formato import zona
+    from .transferencias import en_periodo
+    ini = iso(datetime(anio, 1, 1, tzinfo=zona()))
+    fin_anio = iso(datetime(anio + 1, 1, 1, tzinfo=zona()))
+    fin = min(fin_anio, ahora())
+    cid = cliente["id"]
+    v_ini, _ = valor_en(cid, ini)
+    v_fin, filas = valor_en(cid, fin)
+    ops = db.todos("SELECT tipo, liquidado_cent FROM operaciones WHERE cliente_id = ? AND estado = 'liquidada' AND tipo IN ('aporte', 'retiro', 'comision')"
+                   " AND resuelto_ts > ? AND resuelto_ts <= ?", (cid, ini, fin))
+    suma = lambda t: sum(o["liquidado_cent"] for o in ops if o["tipo"] == t)  # noqa: E731
+    recibido, enviado = en_periodo(cid, ini, fin)
+    por = {}
+    for o in db.todos("SELECT activo, lado, cantidad, importe_cent, venue FROM ordenes WHERE cliente_id = ? AND ts > ? AND ts <= ?", (cid, ini, fin)):
+        e = por.setdefault(o["activo"], {"activo": o["activo"], "n_compras": 0, "n_ventas": 0, "u_compradas": 0, "u_vendidas": 0,
+                                         "compras": 0, "ventas": 0, "realizado": 0})
+        k = "compras" if o["lado"] == "compra" else "ventas"
+        e["n_" + k] += 1
+        e["u_compradas" if k == "compras" else "u_vendidas"] += o["cantidad"]
+        e[k] += o["importe_cent"]
+    for a, k in costos(cid, desde=ini, hasta=fin).items():
+        if a in por:
+            por[a]["realizado"] = k["realizado"]
+    venues = {r["venue"] for r in db.todos("SELECT DISTINCT venue FROM ordenes WHERE cliente_id = ? AND ts > ? AND ts <= ?", (cid, ini, fin))}
+    aportes, retiros, comisiones = suma("aporte"), suma("retiro"), suma("comision")
+    return {"anio": anio, "inicio": ini, "fin": fin, "en_curso": fin < fin_anio, "valor_inicial": v_ini, "valor_final": v_fin,
+            "aportes": aportes, "retiros": retiros, "comisiones": comisiones, "recibido": recibido, "enviado": enviado,
+            "mercado": v_fin - v_ini - aportes + retiros + comisiones - recibido + enviado,
+            "monedas": sorted(por.values(), key=lambda e: -(e["compras"] + e["ventas"])), "posiciones": filas,
+            "realizado": sum(e["realizado"] for e in por.values()), "venues": venues,
+            "n_depositos": sum(1 for o in ops if o["tipo"] == "aporte"), "n_retiros": sum(1 for o in ops if o["tipo"] == "retiro")}
+
+
 def serie_casa(dias=7, puntos=29):
     """Valor total gestionado a lo largo del tiempo: tenencias de cada momento por precios de cada momento."""
     fin = ahora_dt()
@@ -322,9 +365,10 @@ def desvio(filas, total, modelo):
     return out, max((abs(x["dif"]) for x in out), default=0.0)
 
 
-def costos(cliente_id):
+def costos(cliente_id, desde=None, hasta=None):
     """Costo y resultado por moneda con el método de costo promedio: cada compra (y cada moneda recibida de otro
     cliente, a su valor de ese momento) suma al costo; cada venta descarga el costo promedio y genera resultado realizado.
+    Con desde/hasta (ISO) se recorre la historia hasta «hasta» y solo se suma el realizado de las ventas posteriores a «desde».
     Devuelve {activo: {"costo": centavos del saldo actual, "realizado": centavos}}."""
     eventos = []
     for o in db.todos("SELECT activo, lado, cantidad, importe_cent, ts, id FROM ordenes WHERE cliente_id = ?", (cliente_id,)):
@@ -332,7 +376,9 @@ def costos(cliente_id):
     for t in db.todos("SELECT * FROM transferencias WHERE (a_cliente = ? OR de_cliente = ?) AND activo != 'USD'", (cliente_id, cliente_id)):
         eventos.append((t["ts"], 1, t["id"], t["activo"], "entra" if t["a_cliente"] == cliente_id else "sale", t["cantidad"], t["valor_cent"]))
     out = {}
-    for _, _, _, activo, lado, cant, importe in sorted(eventos):
+    for ts, _, _, activo, lado, cant, importe in sorted(eventos):
+        if hasta is not None and ts > hasta:
+            break
         e = out.setdefault(activo, {"cantidad": 0, "costo": 0, "realizado": 0})
         if lado in ("compra", "entra"):
             e["cantidad"] += cant
@@ -340,7 +386,7 @@ def costos(cliente_id):
         elif e["cantidad"] > 0:
             fr = min(1.0, cant / e["cantidad"])
             base = round(e["costo"] * fr)
-            if lado == "venta":
+            if lado == "venta" and (desde is None or ts > desde):
                 e["realizado"] += importe - base
             e["costo"] -= base
             e["cantidad"] = max(0, e["cantidad"] - cant)

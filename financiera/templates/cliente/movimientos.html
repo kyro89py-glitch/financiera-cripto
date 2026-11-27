@@ -70,6 +70,11 @@
       {% endfor %}
       </div>
     </section>
+    <section class="card">
+      <div class="ch"><h3>Certificado anual</h3></div>
+      <p class="small muted">Resumen del año con depósitos, retiros, compras, ventas y resultado por moneda, para tu contador o para presentar a un banco.</p>
+      <a class="btn sm" href="{{ url_for('cliente.certificado') }}">{{ icono('documento') }}Ver certificado</a>
+    </section>
   </div>
 </div>
 {% endblock %}

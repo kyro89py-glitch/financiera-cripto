@@ -3,7 +3,7 @@ import csv
 import io
 from decimal import Decimal
 
-from flask import Blueprint, Response, abort, current_app, flash, g, redirect, render_template, request, url_for
+from flask import Blueprint, Response, abort, current_app, flash, g, jsonify, redirect, render_template, request, url_for
 
 from . import alertas, cartera, programadas, cuentas, db, documentos, graficos, guarani, operaciones, planes, precios, seguridad, limites, comprobantes, dinero
 from .dinero import fmt_num, leer_monto, valor_cent
@@ -886,6 +886,29 @@ def estado_mensual(periodo):
                            url_csv=url_for("cliente.estado_cuenta"), volver=url_for("cliente.movimientos"))
 
 
+@bp.get("/certificado", defaults={"anio": None})
+@bp.get("/certificado/<int:anio>")
+def certificado(anio):
+    """Certificado anual de operaciones, imprimible. Cada emisión queda en la bitácora con un código de verificación."""
+    from . import auditoria, exchange
+    c = g.cliente
+    anios = cartera.anios_cliente(c)
+    if anio is None:
+        return redirect(url_for("cliente.certificado", anio=anios[1] if len(anios) > 1 else anios[0]))
+    if anio not in anios:
+        abort(404)
+    cert = cartera.certificado(c, anio)
+    codigo, huella = comprobantes.huella_certificado(c["id"], anio, cert)
+    ya = db.uno("SELECT 1 FROM bitacora WHERE accion = 'certificado.emitido' AND objeto = ? AND detalle LIKE ?",
+                (f"cliente:{c['id']}", f'%"huella":"{huella}"%'))
+    if not ya:  # una emisión por versión de las cifras: recargar la página no llena la bitácora
+        auditoria.registrar("certificado.emitido", f"cliente:{c['id']}", {
+            "texto": f"Emitió el certificado anual {anio} ({codigo}).", "codigo": codigo, "huella": huella, "fin": cert["fin"],
+            "valor_final": cert["valor_final"], "aportes": cert["aportes"], "retiros": cert["retiros"], "realizado": cert["realizado"]})
+    return render_template("cliente/certificado.html", cli=c, cert=cert, anios=anios, codigo=codigo, huella=huella,
+                           simulado=exchange.modo() != "binance" or "simulado" in cert["venues"])
+
+
 @bp.get("/estado-de-cuenta.csv")
 def estado_cuenta():
     c = g.cliente
@@ -931,13 +954,51 @@ def perfil():
            ("Envíos por día", niveles.cent("ENVIO_MAX_DIA_USD"), tr.enviado_hoy(c["id"])),
            ("Retiros por día", niveles.cent("RETIRO_MAX_DIA_USD"), niveles.retirado_hoy(c["id"]))]
     actividad = db.todos("SELECT ts, accion, detalle, ip FROM bitacora WHERE usuario_id = ? ORDER BY id DESC LIMIT 15", (g.usuario["id"],))
-    return render_template("cliente/perfil.html", nivel=niveles.nivel(c, g.usuario), limites_op=lim,
+    from . import autolimites
+    return render_template("cliente/perfil.html", nivel=niveles.nivel(c, g.usuario), limites_op=lim, autolim=autolimites.leer(c["id"]),
+                           espera_autolim=autolimites.ESPERA_HORAS,
                            proteccion=niveles.proteccion(c, g.usuario), pref=preferencias.leer(g.usuario["id"]),
                            cli=c, codigo=cuenta_mod.codigo(g.usuario["id"]),
                            actividad_cuenta=actividad, doble_firma=niveles.cent("UMBRAL_DOBLE_FIRMA_USD"),
                            legajo=documentos.legajo(c), modelo=modelo,
                            tipos=documentos.TIPOS[c["tipo"]], estados_doc=documentos.ESTADOS,
                            riesgo_max=operaciones.RIESGO_MAX[c["perfil_riesgo"]])
+
+
+@bp.post("/limites")
+def limites_personales():
+    """Límites personales del cliente. Bajar rige ya; subir o quitar, a las 24 horas."""
+    from . import autolimites
+    c = g.cliente
+    actuales = autolimites.leer(c["id"])
+    resultados = []
+    try:
+        cancelar = request.form.get("cancelar")
+        if cancelar in autolimites.CLAVES:
+            r = autolimites.fijar(c, g.usuario, cancelar, None if actuales[cancelar]["valor"] is None else actuales[cancelar]["valor"] // 100)
+            resultados.append(r)
+        else:
+            for k, a in actuales.items():
+                t = (request.form.get(k) or "").replace(".", "").replace(",", "").replace("US$", "").strip()
+                if t and not t.isdigit():
+                    raise autolimites.ErrorAutolimite(f"{a['titulo']}: escribe un monto en dólares, sin decimales, o déjalo vacío.")
+                dolares = int(t) if t else None
+                objetivo = None if a["objetivo"] is None else a["objetivo"] // 100
+                if dolares != objetivo:
+                    resultados.append(autolimites.fijar(c, g.usuario, k, dolares))
+    except autolimites.ErrorAutolimite as e:
+        flash(str(e), "error")
+        return redirect(url_for("cliente.perfil") + "#limites-personales")
+    if "cancelado" in resultados:
+        flash("Cancelaste el cambio pendiente: el límite sigue como estaba.", "ok")
+    elif "pendiente" in resultados:
+        flash(f"Listo. Lo que bajaste rige desde ahora; lo que subiste o quitaste rige en {autolimites.ESPERA_HORAS} horas. "
+              "Te avisamos por correo y en Avisos.", "ok")
+    elif "aplicado" in resultados:
+        flash("Listo: tus límites personales rigen desde ahora.", "ok")
+    else:
+        flash("No hubo cambios.", "info")
+    return redirect(url_for("cliente.perfil") + "#limites-personales")
 
 
 @bp.route("/condiciones", methods=["GET", "POST"])
@@ -980,6 +1041,7 @@ def consulta(cid):
     q = db.uno("SELECT * FROM consultas WHERE id = ? AND usuario_id = ?", (cid, g.usuario["id"]))
     if not q:
         abort(404)
+    en_vivo = request.headers.get("X-Requested-With") == "fetch"
     if request.method == "POST":
         limites.exigir(("consulta", f"u{g.usuario['id']}"))
         try:
@@ -989,10 +1051,25 @@ def consulta(cid):
             else:
                 soporte.responder(cid, g.usuario, request.form.get("texto"), False)
         except soporte.ErrorSoporte as e:
+            if en_vivo:
+                return jsonify({"error": str(e)}), 400
             flash(str(e), "error")
+        if en_vivo:
+            return jsonify({"ok": True})
         return redirect(url_for("cliente.consulta", cid=cid))
+    soporte.marcar_visto(cid, False)
     return render_template("cliente/consulta.html", q=q, mensajes=soporte.mensajes(cid), categorias=soporte.CATEGORIAS,
-                           estados=soporte.ESTADOS, equipo=False)
+                           estados=soporte.ESTADOS, equipo=False, en_linea=soporte.equipo_en_linea(),
+                           sondeo=url_for("cliente.consulta_novedades", cid=cid))
+
+
+@bp.get("/ayuda/<int:cid>/novedades.json")
+def consulta_novedades(cid):
+    from . import soporte
+    q = db.uno("SELECT * FROM consultas WHERE id = ? AND usuario_id = ?", (cid, g.usuario["id"]))
+    if not q:
+        abort(404)
+    return jsonify(soporte.novedades(q, request.args.get("desde", 0, type=int), g.usuario, False))
 
 
 @bp.get("/analisis")

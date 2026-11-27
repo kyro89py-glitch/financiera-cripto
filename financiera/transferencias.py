@@ -104,6 +104,11 @@ def preparar(cliente, destino_texto, activo, monto_cent, todo=False):
     if enviado_hoy(cliente["id"]) + valor > limite_dia():
         disponible = max(0, limite_dia() - enviado_hoy(cliente["id"]))
         raise ErrorEnvio(f"Superas el límite diario de envíos de {fmt_usd(limite_dia(), 0)}. Hoy puedes enviar hasta {fmt_usd(disponible)}.")
+    from . import autolimites
+    try:
+        autolimites.exigir(cliente["id"], "envios_dia", valor)
+    except autolimites.ErrorAutolimite as e:
+        raise ErrorEnvio(str(e)) from None
     from . import cuenta
     du = db.uno("SELECT usuario FROM usuarios WHERE id = ?", (destino["usuario_id"],)) if destino["usuario_id"] else None
     return {"destino": destino, "activo": activo, "cantidad": cantidad, "valor": valor, "comision": 0,

@@ -31,6 +31,24 @@
       {% endfor %}
       <p class="xs muted">Los depósitos y retiros desde {{ doble_firma|usd(0) }} necesitan dos aprobaciones del equipo. Si necesitas límites mayores, escríbenos desde <a href="{{ url_for('cliente.ayuda') }}">Ayuda</a>.</p>
     </section>
+    <section class="card col" id="limites-personales">
+      <div class="ch" style="margin:0"><h3>Límites personales</h3><span class="meta">opcional</span></div>
+      <p class="small muted" style="margin:0">Ponte tus propios topes por día, por debajo de los de la plataforma. Bajar un límite rige en el acto; subirlo o quitarlo rige {{ espera_autolim }} horas después y te avisamos, por si no fuiste tú.</p>
+      <form method="post" action="{{ url_for('cliente.limites_personales') }}" class="col">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        {% for k, a in autolim.items() %}
+        <div class="autolim">
+          <label class="field" for="al-{{ k }}">{{ a.titulo }}<span class="xs muted">{{ a.texto }}</span>
+            <span class="con-prefijo"><span>US$</span><input id="al-{{ k }}" name="{{ k }}" inputmode="numeric" autocomplete="off" placeholder="Sin límite" value="{{ (a.objetivo // 100) if a.objetivo is not none else '' }}"></span></label>
+          {% if a.valor is not none %}<div class="row spread xs"><span class="muted">Hoy usaste</span><span class="num">{{ a.usado|usd }} de {{ a.valor|usd(0) }}</span></div>
+          <div class="peso-barra" aria-hidden="true"><i style="width:{{ [a.usado / a.valor * 100, 100]|min }}%"></i></div>{% endif %}
+          {% if a.pendiente %}<div class="autolim-pend xs"><span>{{ icono('pendiente') }} Rige hoy {{ 'sin límite' if a.valor is none else a.valor|usd(0) }}. {{ 'Se quita' if a.quitar else 'Sube a ' ~ (a.nuevo|usd(0)) }} el {{ a.aplica|fecha }}.</span>
+            <button class="btn sm ghost" type="submit" name="cancelar" value="{{ k }}" formnovalidate>Cancelar cambio</button></div>{% endif %}
+        </div>
+        {% endfor %}
+        <button class="btn primary" type="submit" style="align-self:flex-start">Guardar mis límites</button>
+      </form>
+    </section>
     <section class="card">
       <div class="ch"><h3>Datos</h3></div>
       <dl class="datos">

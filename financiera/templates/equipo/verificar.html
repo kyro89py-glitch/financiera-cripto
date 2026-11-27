@@ -8,14 +8,16 @@
   <section class="panel">
     <form class="col" method="post">
       <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-      <label class="field" for="codigo">Código del comprobante<input id="codigo" name="codigo" required placeholder="OP-000123 o EN-000045" value="{{ datos.codigo }}" autocomplete="off"></label>
+      <label class="field" for="codigo">Código del comprobante<input id="codigo" name="codigo" required placeholder="OP-000123, EN-000045 o CA-2026-000123" value="{{ datos.codigo }}" autocomplete="off"></label>
       <label class="field" for="huella">Huella de verificación<input id="huella" name="huella" required placeholder="XXXX-XXXX-XXXX-XXXX-XXXX-XXXX" value="{{ datos.huella }}" autocomplete="off" class="mono"></label>
       <button class="btn primary" type="submit">Verificar</button>
     </form>
   </section>
   <section class="panel">
     {% if resultado %}
-      {% if resultado.estado == 'valido' %}<div class="flash ok">Comprobante válido: coincide con los datos actuales del sistema.</div>
+      {% if resultado.clase == 'cert' and resultado.estado == 'valido' %}<div class="flash ok">Certificado válido: la plataforma emitió un certificado con este código y estas cifras.</div>
+      {% elif resultado.clase == 'cert' and resultado.estado == 'no_coincide' %}<div class="flash error">La huella no coincide con ningún certificado emitido para ese cliente y año: puede estar alterado.</div>
+      {% elif resultado.estado == 'valido' %}<div class="flash ok">Comprobante válido: coincide con los datos actuales del sistema.</div>
       {% elif resultado.estado == 'no_coincide' %}<div class="flash error">La huella no coincide. El comprobante fue alterado o se emitió cuando el movimiento tenía otro estado: compara con los datos de abajo.</div>
       {% else %}<div class="flash error">No existe un movimiento con ese código.</div>{% endif %}
       {% if resultado.fila %}{% set f = resultado.fila %}
@@ -26,6 +28,12 @@
         <div><dt>Monto</dt><dd class="num">{{ (f.liquidado_cent if f.liquidado_cent is not none else f.monto_cent)|usd }}</dd></div>
         <div><dt>Cliente</dt><dd><a href="{{ url_for('equipo.cliente', cid=f.cliente_id) }}">Ver cliente #{{ f.cliente_id }}</a></dd></div>
         <div><dt>Fecha</dt><dd>{{ f.creado|fecha }}</dd></div>
+        {% elif resultado.clase == 'cert' %}
+        <div><dt>Certificado anual</dt><dd>{{ f.anio }} · <a href="{{ url_for('equipo.cliente', cid=f.cliente_id) }}">cliente #{{ f.cliente_id }}</a></dd></div>
+        {% if f.ts %}<div><dt>Emitido</dt><dd>{{ f.ts|fecha }} · cifras al {{ f.fin|fecha }}</dd></div>
+        <div><dt>Valor al cierre</dt><dd class="num">{{ f.valor_final|usd }}</dd></div>
+        <div><dt>Depósitos / retiros</dt><dd class="num">{{ f.aportes|usd }} / {{ f.retiros|usd }}</dd></div>
+        <div><dt>Resultado realizado</dt><dd class="num">{{ f.realizado|usd }}</dd></div>{% endif %}
         {% else %}
         <div><dt>Envío</dt><dd>#{{ f.id }} · {{ f.de_nombre }} → {{ f.a_nombre }}</dd></div>
         <div><dt>Valor</dt><dd class="num">{{ f.valor_cent|usd }}</dd></div>

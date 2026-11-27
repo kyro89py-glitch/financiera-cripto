@@ -36,6 +36,12 @@ Mejoras propuestas en el informe de la 0.30 que no dependen de un proveedor exte
 - **Matriz de permisos editable** (Administración › Permisos): casillas por rol con motivo y control dual. Administración conserva siempre todos los permisos y no se pueden cambiar desde ahí editar permisos, gestionar usuarios ni autorizar, para no debilitar el control dual.
 - **Barrido de autorización en las pruebas:** las 106 rutas se recorren como visitante, cliente, operaciones, cumplimiento y administración: ninguna da error y ninguna del equipo o de administración se abre para quien no corresponde.
 
+### Cuenta y soporte
+- **Límites personales** (Perfil › Límites personales): topes propios por día para compras, envíos y retiros, por debajo de los de la plataforma. Poner o bajar un tope rige en el acto; subirlo o quitarlo rige 24 horas después, se avisa como aviso de seguridad y se puede cancelar mientras tanto. Se aplican también a las órdenes programadas y a las conversiones (que no venden si la compra posterior no entra).
+- **Certificado anual de operaciones:** imprimible, con valores al inicio y al cierre, depósitos, retiros, envíos, comisiones, compras, ventas y resultado realizado por moneda (costo promedio) y tenencias al cierre. Lleva código y huella que el equipo verifica en «Verificar comprobante»; si las operaciones son del simulador lo dice en grande y aclara que no tiene valor ante terceros. No es un comprobante fiscal.
+- **Soporte en vivo:** la conversación se actualiza sola mientras está a la vista y se responde sin recargar, para el cliente y para el equipo, con «Visto» y aviso de «Equipo de soporte conectado» (actividad real en los últimos 5 minutos). Ctrl/⌘ + Enter envía.
+- **Las consultas automáticas ya no mantienen viva la sesión:** precios en vivo, libro, velas y chat se marcan como automáticas, así el cierre por inactividad se cumple aunque haya una pantalla abierta.
+
 ## [0.30.0] - 2026-11-17
 
 Personalización e identidad. Los servicios financieros reales siguen deshabilitados; lo que se ejecuta en simulador se indica como tal.

@@ -36,8 +36,8 @@ PARAMETROS = {
     "frac_cantidad": ("Fraccionamiento: cantidad de depósitos", "Cuántos depósitos bajo el umbral, dentro de la ventana, generan la alerta.", 2, 20, "depósitos", 3),
     "frac_dias": ("Fraccionamiento: ventana", "Días en los que se cuentan esos depósitos.", 1, 30, "días", 7),
     "es_min_usd": ("Entrada y salida: depósito mínimo", "Depósitos desde este monto se vigilan para ver si salen rápido.", 100, 1_000_000, "US$", 1000),
-    "es_pct": ("Entrada y salida: porcentaje que sale", "Alerta si sale al menos este porcentaje del depósito…", 10, 100, "%", 80),
-    "es_horas": ("Entrada y salida: plazo", "…dentro de estas horas desde que entró.", 1, 720, "horas", 72),
+    "es_pct": ("Entrada y salida: porcentaje que sale", "Alerta si sale al menos este porcentaje de un depósito dentro del plazo.", 10, 100, "%", 80),
+    "es_horas": ("Entrada y salida: plazo", "Horas desde que entra el depósito en las que se mide lo que sale.", 1, 720, "horas", 72),
     "envios_destinos": ("Envíos a muchos destinatarios", "Cantidad de destinatarios distintos en 24 horas que genera la alerta.", 2, 100, "destinatarios", 5),
 }
 

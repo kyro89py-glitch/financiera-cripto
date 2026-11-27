@@ -568,7 +568,7 @@
   function cargarVelas(mostrarCarga) {
     var mio = ++pedido;
     if (mostrarCarga) { estado.hidden = false; estado.textContent = "Cargando velas…"; }
-    fetch("/mercado/" + D.activo + "/velas.json?i=" + G.i, { credentials: "same-origin" })
+    fetch("/mercado/" + D.activo + "/velas.json?i=" + G.i, { credentials: "same-origin", headers: mostrarCarga ? {} : { "X-Sondeo": "1" } })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
         if (mio !== pedido) return;
@@ -677,7 +677,7 @@
   }
   function cargarLibro() {
     if (document.hidden) return;
-    fetch("/mercado/" + D.activo + "/libro.json", { credentials: "same-origin" })
+    fetch("/mercado/" + D.activo + "/libro.json", { credentials: "same-origin", headers: { "X-Sondeo": "1" } })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) { if (j) pintarLibro(j); })
       .catch(function () { /* se reintenta */ });

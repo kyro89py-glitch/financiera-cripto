@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block titulo %}Certificado anual {{ cert.anio }}{% endblock %}
+{% block contenido %}
+<div class="ph no-imprimir">
+  <div class="tit"><a class="volver" href="{{ url_for('cliente.movimientos') }}">← Movimientos</a><h2>Certificado anual</h2></div>
+  <div class="acc"><button class="btn" type="button" data-imprimir>{{ icono('imprimir') }}Imprimir o guardar PDF</button></div>
+</div>
+{% if anios|length > 1 %}<nav class="chips no-imprimir" aria-label="Años" style="margin-bottom:12px">{% for a in anios %}<a href="{{ url_for('cliente.certificado', anio=a) }}"{% if a == cert.anio %} aria-current="page"{% endif %}>{{ a }}</a>{% endfor %}</nav>{% endif %}
+
+<article class="card ec">
+  <header class="cab">
+    <div>
+      <div class="row" style="gap:10px"><span class="logo" aria-hidden="true"></span><b>{{ config.NOMBRE }}</b></div>
+      <h3 style="margin-top:10px">Certificado de operaciones · {{ cert.anio }}</h3>
+      <div class="small muted">Del {{ cert.inicio|dia }} al {{ cert.fin|fecha }}{% if cert.en_curso %} · año en curso, cifras provisorias{% endif %}</div>
+    </div>
+    <div class="small" style="text-align:right">
+      <b>{{ cli.nombre }}</b><br>
+      {{ "RUC" if cli.tipo == 'empresa' else "Documento" }} <span class="num">{{ cli.documento }}</span><br>
+      Cliente N.º <span class="num">{{ '%06d'|format(cli.id) }}</span>
+    </div>
+  </header>
+
+  {% if simulado %}<div class="exp-aviso"><b>Operaciones del simulador.</b> Las compras y ventas de este período se ejecutaron en el simulador de la plataforma, no en un exchange: este documento no acredita operaciones reales ni tiene valor ante terceros.</div>{% endif %}
+
+  <section class="resumen" aria-label="Resumen del año">
+    <div><span class="lab">Valor al {{ cert.inicio|dia }}</span><b>{{ cert.valor_inicial|usd }}</b></div>
+    <div><span class="lab">Depósitos ({{ cert.n_depositos }})</span><b class="up">+{{ cert.aportes|usd }}</b></div>
+    <div><span class="lab">Retiros ({{ cert.n_retiros }})</span><b class="{{ 'down' if cert.retiros }}">−{{ cert.retiros|usd }}</b></div>
+    {% if cert.recibido or cert.enviado %}<div><span class="lab">Envíos con otros clientes</span><b class="num">+{{ cert.recibido|usd }} / −{{ cert.enviado|usd }}</b></div>{% endif %}
+    <div><span class="lab">Comisiones de gestión</span><b class="{{ 'down' if cert.comisiones }}">−{{ cert.comisiones|usd }}</b></div>
+    <div><span class="lab">Resultado de mercado</span><b class="{{ 'up' if cert.mercado >= 0 else 'down' }}">{{ "+" if cert.mercado >= 0 else "" }}{{ cert.mercado|usd }}</b></div>
+    <div class="total"><span class="lab">Valor al {{ "día de hoy" if cert.en_curso else "cierre" }}</span><b>{{ cert.valor_final|usd }}</b></div>
+  </section>
+
+  <section>
+    <h3 style="margin-bottom:8px">Compras y ventas por moneda</h3>
+    {% if cert.monedas %}
+    <div class="tablewrap"><table class="tabla">
+      <thead><tr><th>Moneda</th><th class="r">Compras</th><th class="r">Importe comprado</th><th class="r">Ventas</th><th class="r">Importe vendido</th><th class="r">Resultado realizado</th></tr></thead>
+      <tbody>{% for m in cert.monedas %}
+        <tr><td><b>{{ m.activo }}</b></td>
+          <td class="r num">{{ m.n_compras }}{% if m.u_compradas %}<span class="sec">{{ m.u_compradas|unidades(m.activo) }}</span>{% endif %}</td><td class="r num">{{ m.compras|usd }}</td>
+          <td class="r num">{{ m.n_ventas }}{% if m.u_vendidas %}<span class="sec">{{ m.u_vendidas|unidades(m.activo) }}</span>{% endif %}</td><td class="r num">{{ m.ventas|usd }}</td>
+          <td class="r num {{ 'up' if m.realizado > 0 else ('down' if m.realizado < 0) }}">{% if m.n_ventas %}{{ "+" if m.realizado > 0 }}{{ m.realizado|usd }}{% else %}—{% endif %}</td></tr>
+      {% endfor %}</tbody>
+      <tfoot><tr><th colspan="5">Resultado realizado total</th><th class="r num">{{ "+" if cert.realizado > 0 }}{{ cert.realizado|usd }}</th></tr></tfoot>
+    </table></div>
+    {% else %}<p class="small muted">No hubo compras ni ventas en el período.</p>{% endif %}
+  </section>
+
+  <section>
+    <h3 style="margin-bottom:8px">Tenencias al {{ cert.fin|dia }}</h3>
+    {% if cert.posiciones %}
+    <div class="tablewrap"><table class="tabla">
+      <thead><tr><th>Activo</th><th class="r">Cantidad</th><th class="r">Precio</th><th class="r">Valor</th></tr></thead>
+      <tbody>{% for f in cert.posiciones %}
+        <tr><td>{{ f.nombre }}</td><td class="r num">{% if f.activo != 'USD' %}{{ f.unidades|unidades(f.activo) }}{% else %}—{% endif %}</td>
+          <td class="r num">{% if f.precio %}{{ f.precio|precio }}{% else %}—{% endif %}</td><td class="r num">{{ f.valor|usd }}</td></tr>
+      {% endfor %}</tbody>
+      <tfoot><tr><th colspan="3">Total</th><th class="r num">{{ cert.valor_final|usd }}</th></tr></tfoot>
+    </table></div>
+    {% else %}<p class="small muted">Sin tenencias al cierre.</p>{% endif %}
+  </section>
+
+  <footer class="small muted" style="border-top:1px solid var(--line);padding-top:12px">
+    Cifras en dólares estadounidenses tomadas de los registros de la plataforma. Las tenencias se valúan con el último precio registrado de cada activo a la fecha de cierre. El resultado realizado se calcula por costo promedio sobre las ventas del año; las monedas recibidas de otros clientes entran a su valor de ese momento. Este certificado es informativo: no es un comprobante fiscal ni asesoramiento impositivo; consulta con tu contador cómo declarar tus activos.
+    <br>Emitido el {{ ahora()|fecha }} · Código <b class="mono">{{ codigo }}</b> · Huella <b class="mono">{{ huella }}</b>. Quien lo reciba puede pedirnos que confirmemos que las cifras no fueron alteradas.{% if config.URL_PUBLICA %} {{ config.URL_PUBLICA }}{% endif %}
+  </footer>
+</article>
+{% endblock %}

@@ -53,7 +53,7 @@
   var anterior = {};
   function refrescar() {
     if (document.hidden) return;
-    fetch("/mercado/precios.json", { credentials: "same-origin", headers: { Accept: "application/json" } })
+    fetch("/mercado/precios.json", { credentials: "same-origin", headers: { Accept: "application/json", "X-Sondeo": "1" } })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
         if (!j || !j.precios) return;

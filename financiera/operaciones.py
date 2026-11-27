@@ -151,6 +151,8 @@ def operar(cliente, activo, lado, monto_cent, usuario, todo=False, ts=None, prec
         raise ErrorNegocio("Escribe un monto mayor que cero.")
     if monto_cent > maximo:
         raise ErrorNegocio(f"El máximo por orden es de {fmt_usd(maximo, 0)}. Para montos mayores, contáctanos.")
+    if lado == "compra":
+        _autolimite(cliente, "compras_dia", monto_cent)
     op = {"id": None, "cliente_id": cliente["id"], "tipo": lado, "monto_cent": monto_cent, "activo": activo,
           "cantidad_pedida": cantidad, "modelo": None}
     try:
@@ -178,6 +180,13 @@ def convertir(cliente, de, a, monto_cent, usuario, todo=False, ts=None, precios_
     if de == "USD":
         operar(cliente, a, "compra", monto_cent, usuario, ts=ts, precios_usar=precios_usar)
         return f"Compraste {a} por {fmt_usd(monto_cent)}."
+    if a != "USD":  # antes de vender, que la compra posterior no choque con el límite personal del cliente
+        estimado = monto_cent
+        if todo:
+            pr = precios_usar if precios_usar is not None else precios.vigentes()
+            disp = cartera.disponible(cliente["id"]).get(de, 0)
+            estimado = valor_cent(de, disp, pr[de]["precio"]) if de in pr else 0
+        _autolimite(cliente, "compras_dia", estimado)
     opid, r = operar(cliente, de, "venta", monto_cent, usuario, todo=todo, ts=ts, precios_usar=precios_usar)
     if r != "liquidada":
         raise ErrorNegocio(f"La venta de {de} quedó en proceso; la conversión continúa cuando el equipo la complete.")
@@ -190,6 +199,14 @@ def convertir(cliente, de, a, monto_cent, usuario, todo=False, ts=None, precios_
         raise ErrorNegocio(f"Se vendió {de} por {fmt_usd(obtenido)}, pero no se pudo comprar {a}: {e} "
                            "El dinero quedó en tu saldo en dólares.") from None
     return f"Convertiste {fmt_usd(obtenido)} de {de} a {a}."
+
+
+def _autolimite(cliente, clave, monto_cent):
+    from . import autolimites
+    try:
+        autolimites.exigir(cliente["id"], clave, monto_cent)
+    except autolimites.ErrorAutolimite as e:
+        raise ErrorNegocio(str(e)) from None
 
 
 def _avisar_equipo(texto, opid, usuario, ts):
@@ -238,6 +255,7 @@ def solicitar_retiro(cliente, monto, usuario, ts=None, en_guaranies=False, metod
         tope = niveles.cent("RETIRO_MAX_DIA_USD")
         if niveles.retirado_hoy(cliente["id"]) + monto > tope:
             raise ErrorNegocio(f"Superas el límite de retiros por día ({fmt_usd(tope)}). Si necesitas retirar más, escríbenos desde Ayuda.")
+        _autolimite(cliente, "retiros_dia", monto)
         if solo_validar:
             return {"monto": monto, "monto_pyg": monto_pyg, "cambio_pyg": cambio_pyg, "disponible": disponible}
         cur = c.execute(

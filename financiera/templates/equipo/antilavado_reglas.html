@@ -7,8 +7,8 @@
 <form class="panel col" method="post">
   <input type="hidden" name="csrf" value="{{ csrf_token() }}">
   <div class="reglas-g">{% for k, (t, d, mn, mx, unidad, defecto) in parametros.items() %}
-    <label class="field" for="r-{{ k }}">{{ t }}<span class="xs muted">{{ d }} Entre {{ mn }} y {{ '{:,}'.format(mx).replace(',', '.') }} {{ unidad }}; por defecto {{ defecto }}.</span>
-      <span class="con-prefijo"><input id="r-{{ k }}" name="{{ k }}" inputmode="numeric" value="{{ valores[k] }}" {{ 'disabled' if not puede('aml.reglas') }}><span>{{ unidad }}</span></span></label>{% endfor %}
+    <label class="field" for="r-{{ k }}">{{ t }}<span class="xs muted">{{ d }} {% if unidad == 'US$' %}Entre US$ {{ mn }} y US$ {{ '{:,}'.format(mx).replace(',', '.') }}; por defecto US$ {{ '{:,}'.format(defecto).replace(',', '.') }}{% else %}Entre {{ mn }} y {{ '{:,}'.format(mx).replace(',', '.') }} {{ unidad }}; por defecto {{ defecto }}{% endif %}.</span>
+      <span class="con-prefijo con-sufijo"><input id="r-{{ k }}" name="{{ k }}" inputmode="numeric" value="{{ valores[k] }}" {{ 'disabled' if not puede('aml.reglas') }}><span>{{ unidad }}</span></span></label>{% endfor %}
   </div>
   <p class="xs muted">El umbral de monto alto se ajusta en Administración › Límites. Bajar los valores genera más alertas; subirlos puede dejar pasar operaciones sospechosas: documenta el criterio en el motivo.</p>
   {% if puede('aml.reglas') %}

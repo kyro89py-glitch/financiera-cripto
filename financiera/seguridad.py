@@ -281,6 +281,8 @@ def init_app(app):
                     db.ejecutar("UPDATE sesiones SET cerrada = ?, cierre = ? WHERE id = ?", (ahora(), "vencida", sid))
                 session.clear()
                 g.sesion_vencida = True
+            elif request.headers.get("X-Sondeo") == "1":
+                g.usuario = u  # consulta automática (precios, chat): no cuenta como actividad, así la sesión vence igual por inactividad
             else:
                 g.usuario = u
                 session["ult"] = time.time()

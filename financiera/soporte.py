@@ -79,6 +79,42 @@ def cerrar(cid, autor, del_equipo):
     db.ejecutar("UPDATE consultas SET estado = 'cerrada', actualizada = ? WHERE id = ?", (ahora(), cid))
 
 
+def marcar_visto(cid, del_equipo):
+    db.ejecutar(f"UPDATE consultas SET {'visto_equipo' if del_equipo else 'visto_cliente'} = ? WHERE id = ?", (ahora(), cid))
+
+
+def equipo_en_linea(minutos=5):
+    """Hay alguien del equipo que atiende soporte con actividad real (no automática) en los últimos minutos."""
+    from datetime import timedelta
+
+    from . import seguridad
+    from .tiempo import ahora_dt, iso
+    roles = sorted(seguridad.matriz_permisos()["soporte.atender"])
+    marcas = ",".join("?" * len(roles))
+    return bool(db.uno(f"SELECT 1 FROM sesiones s JOIN usuarios u ON u.id = s.usuario_id WHERE s.cerrada IS NULL AND s.ultima >= ?"
+                       f" AND u.activo = 1 AND u.rol IN ({marcas}) LIMIT 1", (iso(ahora_dt() - timedelta(minutes=minutos)), *roles)))
+
+
+def novedades(q, desde, usuario, para_equipo):
+    """Mensajes posteriores a `desde` y estado de la conversación, para actualizar la página sin recargarla."""
+    from .formato import f_fecha
+    ms = db.todos("SELECT m.*, u.nombre FROM consulta_mensajes m JOIN usuarios u ON u.id = m.autor_id WHERE m.consulta_id = ? AND m.id > ?"
+                  " ORDER BY m.id LIMIT 100", (q["id"], desde))
+    marcar_visto(q["id"], para_equipo)
+    q = db.uno("SELECT * FROM consultas WHERE id = ?", (q["id"],))
+    ultimo_mio = db.uno("SELECT ts FROM consulta_mensajes WHERE consulta_id = ? AND del_equipo = ? ORDER BY id DESC LIMIT 1",
+                        (q["id"], 1 if para_equipo else 0))
+    visto_otro = q["visto_cliente"] if para_equipo else q["visto_equipo"]
+    out = {"estado": q["estado"], "estado_txt": ESTADOS[q["estado"]][1], "estado_tono": ESTADOS[q["estado"]][0],
+           "visto": bool(ultimo_mio and visto_otro and visto_otro >= ultimo_mio["ts"]),
+           "mensajes": [{"id": m["id"], "del_equipo": bool(m["del_equipo"]), "mio": m["autor_id"] == usuario["id"],
+                         "autor": (("Equipo · " + m["nombre"]) if para_equipo else "Equipo de soporte") if m["del_equipo"] else m["nombre"],
+                         "ts": f_fecha(m["ts"]), "texto": m["texto"]} for m in ms]}
+    if not para_equipo:
+        out["en_linea"] = equipo_en_linea()
+    return out
+
+
 def del_usuario(usuario_id):
     return db.todos("SELECT * FROM consultas WHERE usuario_id = ? ORDER BY actualizada DESC LIMIT 50", (usuario_id,))
 

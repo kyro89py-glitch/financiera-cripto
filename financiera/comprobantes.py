@@ -56,12 +56,42 @@ def fila(clase, ident):
 
 
 def rastro(clase, ident):
+    if clase not in ("op", "envio"):
+        return []
     objeto = f"operacion:{ident}" if clase == "op" else f"transferencia:{ident}"
     return db.todos("SELECT id, ts, accion, detalle, hash FROM bitacora WHERE objeto = ? ORDER BY id", (objeto,))
 
 
+def huella_certificado(cliente_id, anio, cert):
+    """Huella del certificado anual: depende de las cifras emitidas, así una copia retocada no coincide."""
+    import hashlib
+
+    from flask import current_app
+    datos = f"{cliente_id}|{anio}|{cert['fin']}|{cert['valor_inicial']}|{cert['valor_final']}|{cert['aportes']}|{cert['retiros']}|{cert['realizado']}"
+    h = hashlib.sha256((current_app.config["SECRET_KEY"] + "|cert|" + datos).encode()).hexdigest()[:16].upper()
+    return f"CA-{anio}-{cliente_id:06d}", "-".join(h[i:i + 4] for i in range(0, 16, 4))
+
+
+def _verificar_certificado(codigo, texto_huella):
+    m = re.fullmatch(r"CA-(\d{4})-(\d{1,9})", codigo)
+    cid = int(m.group(2))
+    dada = re.sub(r"[^0-9A-F]", "", (texto_huella or "").upper())
+    if not db.uno("SELECT 1 FROM clientes WHERE id = ?", (cid,)):
+        return "no_existe", None, "cert"
+    emitidos = db.todos("SELECT ts, detalle FROM bitacora WHERE accion = 'certificado.emitido' AND objeto = ? ORDER BY id DESC",
+                        (f"cliente:{cid}",))
+    for e in emitidos:
+        d = json.loads(e["detalle"])
+        if d.get("codigo") == codigo and hmac.compare_digest(d.get("huella", "").replace("-", ""), dada):
+            return "valido", {"id": cid, "cliente_id": cid, "anio": int(m.group(1)), "ts": e["ts"], **d}, "cert"
+    return "no_coincide", {"id": cid, "cliente_id": cid, "anio": int(m.group(1)), "ts": None}, "cert"
+
+
 def verificar(texto_codigo, texto_huella):
     """Devuelve (estado, fila, clase): estado es 'valido', 'no_coincide' o 'no_existe'."""
+    cod = (texto_codigo or "").strip().upper()
+    if re.fullmatch(r"CA-\d{4}-\d{1,9}", cod):
+        return _verificar_certificado(cod, texto_huella)
     leido = leer_codigo(texto_codigo)
     if not leido:
         return "no_existe", None, None

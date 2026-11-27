@@ -202,6 +202,7 @@ Programa este comando todos los días y copia el archivo fuera del servidor (otr
 | `flask --app financiera enviar-correos` | Envía los avisos por correo pendientes |
 | `flask --app financiera verificar-bitacora` | Comprueba que nadie alteró la bitácora |
 | `flask --app financiera respaldar destino.db` | Copia consistente de la base en caliente |
+| `flask --app financiera enviar-push` | Envía las notificaciones push pendientes (el servicio de precios en vivo ya lo hace en cada vuelta) |
 | `flask --app financiera noticias-importar URL --fuente "Medio"` | Importa en revisión los artículos de un canal RSS o Atom |
 
 ### Conectar Binance
@@ -240,6 +241,7 @@ Todas las opciones están comentadas en `.env.example`. Las principales:
 | `URL_PUBLICA` | Dirección del sistema, para los enlaces de los correos y el pie de los estados de cuenta. |
 | `DOCUMENTO_MAX_MB` | Tamaño máximo de cada documento del legajo. |
 | `FOTOS_DIR` | Carpeta privada donde se guardan las fotos de perfil (fuera de la carpeta pública). |
+| `VAPID_PRIVADA` (o `VAPID_PRIVADA_FILE`), `VAPID_CONTACTO` | Claves para firmar las notificaciones push (PEM de curva P-256) y contacto para los servicios push. Sin clave, la plataforma genera una y la guarda cifrada. |
 | `CONTROL_DUAL` | `1` (por defecto): límites, altas y bajas del equipo y cobro de comisiones necesitan la aprobación de otra persona. |
 | `TRANSFERENCIAS_REALES` | `0` (por defecto): las transferencias a bancos y billeteras externas son solo una demostración. Se activa únicamente con un proveedor de pagos autorizado. |
 

@@ -947,10 +947,75 @@ def avisos():
         clave = "Hoy" if dia == hoy else "Ayer" if (hoy - dia).days == 1 else "Esta semana" if (hoy - dia).days < 7 else "Antes"
         grupos.setdefault(clave, []).append(a)
     conteo = notificaciones.por_categoria(uid)
+    from . import push as push_mod
     return render_template("auth/avisos.html", grupos=grupos, cat=cat, nuevas=nuevas, categorias=preferencias.CATEGORIAS,
+                           dispositivos=push_mod.de_usuario(uid),
                            detalle=preferencias.DETALLE_CATEGORIAS, canales=preferencias.CANALES, conteo=conteo,
                            sin_leer=sum(c[1] or 0 for c in conteo.values()), leidas=sum((c[0] or 0) - (c[1] or 0) for c in conteo.values()),
                            pref=preferencias.leer(uid), correo=notificaciones.correo_activo())
+
+
+@bp.get("/cuenta/push/clave")
+def push_clave():
+    if not g.get("usuario"):
+        return {"error": "sesion"}, 401
+    from . import push
+    return {"clave": push.clave_publica()}
+
+
+@bp.post("/cuenta/push/suscribir")
+def push_suscribir():
+    if not g.get("usuario"):
+        return {"error": "sesion"}, 401
+    limites.api()
+    from . import preferencias, push
+    try:
+        sid = push.suscribir(g.usuario, request.get_json(silent=True), seguridad.describir_agente(request.headers.get("User-Agent") or ""))
+    except push.ErrorPush as e:
+        return {"error": str(e)}, 400
+    p = preferencias.leer(g.usuario["id"])
+    if not any(p["push"].values()):  # primer dispositivo: se activan los avisos importantes; se cambian en la tabla
+        preferencias.guardar(g.usuario["id"], {"push": {"operaciones": True, "precios": True, "cuenta": True}})
+    auditoria.registrar("push.activado", f"usuario:{g.usuario['id']}", {"texto": "Activó las notificaciones push en un dispositivo."})
+    return {"ok": True, "id": sid}
+
+
+@bp.post("/cuenta/push/quitar")
+def push_quitar():
+    if not g.get("usuario"):
+        return {"error": "sesion"}, 401
+    from . import push
+    datos = request.get_json(silent=True) if request.is_json else request.form
+    n = push.quitar(g.usuario["id"], sid=int(datos.get("id") or 0) or None, endpoint=datos.get("endpoint"))
+    if n:
+        auditoria.registrar("push.quitado", f"usuario:{g.usuario['id']}", {"texto": "Quitó las notificaciones push de un dispositivo."})
+    if request.is_json:
+        return {"ok": bool(n)}
+    flash("Dispositivo quitado." if n else "Ese dispositivo ya no estaba.", "ok")
+    return redirect(url_for("auth.avisos") + "#push")
+
+
+@bp.post("/cuenta/push/probar")
+def push_probar():
+    """Envía ahora mismo un aviso de prueba a los dispositivos de la persona y dice qué respondió cada servicio."""
+    if not g.get("usuario"):
+        return {"error": "sesion"}, 401
+    limites.exigir(("push_prueba", f"u{g.usuario['id']}"))
+    import json as _json
+
+    from . import push
+    subs = push.de_usuario(g.usuario["id"])
+    if not subs:
+        return {"error": "Todavía no activaste las notificaciones en ningún dispositivo."}, 400
+    cuerpo = _json.dumps({"t": current_app.config["NOMBRE"], "b": "Notificación de prueba: así te vamos a avisar.", "u": "/cuenta/avisos", "tag": "prueba"})
+    resultados = []
+    for s in subs:
+        try:
+            estado = push.enviar_a(s, cuerpo)
+        except OSError:
+            estado = 0
+        resultados.append({"dispositivo": s["dispositivo"] or "Dispositivo", "ok": estado in (200, 201, 202), "estado": estado})
+    return {"resultados": resultados}
 
 
 @bp.get("/cuenta/avisos/<int:nid>")

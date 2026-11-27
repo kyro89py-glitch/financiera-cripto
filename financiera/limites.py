@@ -28,6 +28,7 @@ REGLAS = {
     "consulta": (30, 600),
     "usuario_disp": (60, 600),
     "foto": (12, 3600),
+    "push_prueba": (5, 600),
     "correo": (5, 3600),
 }
 API_POR_MINUTO = 240

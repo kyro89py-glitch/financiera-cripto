@@ -319,6 +319,11 @@ def cmd_vivo(cada, veces):
             actualizar(auditar=False, historial_min=1)
             _alertas()
             espera = cada
+            try:
+                from . import push
+                push.despachar()
+            except Exception as e:  # noqa: BLE001  un problema con las notificaciones no frena los precios
+                click.echo(f"{ahora()}  Push: {type(e).__name__}", err=True)
         except ErrorPrecio as e:
             espera = min(espera * 2, 120)  # sin conexión: espera cada vez más, hasta 2 minutos
             click.echo(f"{ahora()}  {e} Reintento en {espera:g} s.", err=True)

@@ -52,6 +52,9 @@ def create_app(config=None):
         TRANSFERENCIAS_REALES=_env("TRANSFERENCIAS_REALES", "0") == "1",
         # Control dual: límites, altas y bajas del equipo y cobro de comisiones necesitan la aprobación de otra persona.
         CONTROL_DUAL=_env("CONTROL_DUAL", "1") == "1",
+        # Notificaciones push: claves VAPID (si faltan, se generan y se guardan cifradas) y contacto para los servicios push.
+        VAPID_PRIVADA=_secreto("VAPID_PRIVADA") or "", VAPID_CONTACTO=_env("VAPID_CONTACTO", ""),
+        PUSH_HOSTS_EXTRA=_env("PUSH_HOSTS_EXTRA", ""),
         RETIRO_MAX_DIA_USD=int(_env("RETIRO_MAX_DIA_USD", "50000")),
         OFICINA_DIRECCION=_env("OFICINA_DIRECCION", ""),
         DEPOSITO_USDT_DIRECCION=_env("DEPOSITO_USDT_DIRECCION", ""),
@@ -136,11 +139,11 @@ def create_app(config=None):
     for bp in (bp_auth, bp_cliente, bp_equipo, bp_admin, bp_documentos, bp_cuenta):
         app.register_blueprint(bp)
 
-    from . import antilavado, cifrado, comisiones, demo, noticias, notificaciones, observabilidad, planes, respaldos
+    from . import antilavado, cifrado, comisiones, demo, noticias, notificaciones, observabilidad, planes, push, respaldos
     observabilidad.init_app(app)
     for cmd in (cuentas.cmd_crear_admin, precios.cmd_actualizar, precios.cmd_vivo, auditoria.cmd_verificar, demo.cmd_sembrar,
                 comisiones.cmd_cobrar, notificaciones.cmd_enviar, planes.cmd_ejecutar, cifrado.cmd_cifrado,
-                respaldos.cmd_respaldo, antilavado.cmd_antilavado, observabilidad.cmd_recuperar, noticias.cmd_importar):
+                respaldos.cmd_respaldo, antilavado.cmd_antilavado, observabilidad.cmd_recuperar, noticias.cmd_importar, push.cmd_enviar):
         app.cli.add_command(cmd)
 
     with app.app_context():

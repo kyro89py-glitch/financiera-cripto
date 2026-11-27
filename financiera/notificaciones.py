@@ -36,6 +36,9 @@ def notificar(usuario_id, texto, enlace=None, asunto=None, ts=None, categoria=No
     with db.transaccion() as c:
         c.execute("INSERT INTO notificaciones (usuario_id, texto, enlace, ts, categoria, leida) VALUES (?, ?, ?, ?, ?, ?)",
                   (usuario_id, texto, enlace, ts, categoria, 1 if silenciada else 0))
+    if pref["push"].get(categoria, False) or categoria == "seguridad":
+        from . import push
+        push.encolar(usuario_id, texto, enlace, categoria, ts)
     if not pref["correo"].get(categoria, True):
         return
     with db.transaccion() as c:

@@ -13,6 +13,13 @@ Mejoras propuestas en el informe de la 0.30 que no dependen de un proveedor exte
 - **Agenda de destinatarios** con alias, accesible desde el envío y desde cada comprobante; muestra solo el @usuario o el identificador, nunca el correo ni el documento.
 - Al iniciar sesión desde un enlace de cobro se conserva el monto y el concepto.
 
+### Notificaciones push
+- **Push real con Web Push:** se activa por dispositivo desde Notificaciones (incluida la app instalada en el teléfono), con prueba de envío y lista de dispositivos para quitarlos. Respeta las preferencias por tipo; los avisos de seguridad siempre llegan y con prioridad alta.
+- **Cifrado de punta a punta** (RFC 8291): el servicio push del navegador transporta el aviso sin poder leerlo. Cada envío va firmado con claves VAPID (RFC 8292); si no se configuran, se generan una vez y la privada se guarda cifrada.
+- **Sin SSRF:** solo se aceptan suscripciones de servicios push conocidos (Google, Mozilla, Apple, Microsoft); el servidor nunca envía a una dirección arbitraria.
+- Los avisos se encolan y los despacha el servicio de precios en vivo (o `flask enviar-push`); las suscripciones dadas de baja por el navegador se borran solas.
+- Probado con un servicio push simulado y un descifrador independiente; el envío a los servicios reales necesita que el servidor tenga salida a internet.
+
 ## [0.30.0] - 2026-11-17
 
 Personalización e identidad. Los servicios financieros reales siguen deshabilitados; lo que se ejecuta en simulador se indica como tal.

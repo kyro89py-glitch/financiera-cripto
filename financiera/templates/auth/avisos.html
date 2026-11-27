@@ -2,6 +2,7 @@
 {% from "macros.html" import ph, vacio with context %}
 {% block titulo %}Notificaciones{% endblock %}
 {% block clase_app %} ancha{% endblock %}
+{% block cabeza %}<script src="{{ url_for('static', filename='js/push.js') }}?v={{ VERSION }}" defer></script>{% endblock %}
 {% block contenido %}
 {{ ph("Notificaciones", "Tus operaciones, alertas, seguridad y comunicados, y cómo quieres recibirlos.") }}
 <div class="avisos-g">
@@ -53,8 +54,19 @@
       <li>Los avisos de seguridad no se pueden silenciar.</li>
       <li>Si apagas un tipo en la plataforma, queda en el historial pero no suma al contador.</li>
       <li>{% if correo %}El correo está activo.{% else %}El envío de correos todavía no está configurado en la plataforma: tu elección queda guardada.{% endif %}</li>
-      <li><b>Push: pendiente de integración.</b> Guardamos tu elección para cuando exista la app; hoy no se envía ninguna notificación push.</li>
+      <li>Push llega a los dispositivos donde lo activas, aunque no tengas la plataforma abierta. El contenido viaja cifrado.</li>
     </ul>
+    <div class="push-caja" id="push" data-push>
+      <h4 class="lab">Notificaciones push en tus dispositivos</h4>
+      <p class="small" data-push-estado role="status">Comprobando este dispositivo…</p>
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <button class="btn sm primary" type="button" data-push-activar hidden>Activar en este dispositivo</button>
+        <button class="btn sm" type="button" data-push-desactivar hidden>Desactivar en este dispositivo</button>
+        <button class="btn sm ghost" type="button" data-push-probar {{ 'hidden' if not dispositivos }}>Enviar una prueba</button>
+      </div>
+      {% if dispositivos %}<ul class="push-lista">{% for d in dispositivos %}<li><span class="grow">{{ d.dispositivo or 'Dispositivo' }}<span class="xs muted"> · desde {{ d.creada|fecha }}{% if d.ultima_ok %} · último aviso {{ d.ultima_ok|hace }}{% endif %}</span></span>
+        <form method="post" action="{{ url_for('auth.push_quitar') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ d.id }}"><button class="btn sm ghost" type="submit">Quitar</button></form></li>{% endfor %}</ul>{% endif %}
+    </div>
   </aside>
 </div>
 {% endblock %}

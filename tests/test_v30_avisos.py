@@ -61,7 +61,7 @@ def test_preferencias_por_tipo_y_canal(nav, app):
         assert filas["mercado"] == 1 and filas["operaciones"] == 0     # silenciada: en el historial, sin sumar al contador
     otro = nav("laura@x.com")                                          # otro dispositivo ve la misma configuración y recibe el aviso de ingreso
     h = otro.get("/cuenta/avisos").get_data(as_text=True)
-    assert 'value="siempre" selected' in h and "Inicio de sesión desde" in h and "pendiente de integración" in h
+    assert 'value="siempre" selected' in h and "Inicio de sesión desde" in h and "viaja cifrado" in h
 
 
 def test_comunicado_llega_a_clientes(app):

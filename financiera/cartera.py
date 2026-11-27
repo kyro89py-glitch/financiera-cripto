@@ -259,7 +259,8 @@ def certificado(cliente, anio):
     from .transferencias import en_periodo
     ini = iso(datetime(anio, 1, 1, tzinfo=zona()))
     fin_anio = iso(datetime(anio + 1, 1, 1, tzinfo=zona()))
-    fin = min(fin_anio, ahora())
+    # año en curso: cifras a la última hora en punto, así el certificado (y su huella) no cambia en cada recarga
+    fin = min(fin_anio, iso(ahora_dt().replace(minute=0, second=0, microsecond=0)))
     cid = cliente["id"]
     v_ini, _ = valor_en(cid, ini)
     v_fin, filas = valor_en(cid, fin)

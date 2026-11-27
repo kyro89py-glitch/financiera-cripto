@@ -64,10 +64,15 @@ def test_limite_personal_de_envios_y_retiros(nav, ctx):
     assert autolimites.leer(cliente("pedro@x.com")["id"])["envios_dia"]["valor"] is None
 
 
-def test_certificado_anual(nav, ctx):
+def test_certificado_anual(nav, ctx, monkeypatch):
+    from datetime import timedelta
+
+    from financiera import cartera
     laura, u = _saldo(300_000)
     operaciones.operar(laura, "BTC", "compra", 100_000, u)
     operaciones.operar(laura, "BTC", "venta", 40_000, u)
+    real = cartera.ahora_dt
+    monkeypatch.setattr(cartera, "ahora_dt", lambda: real() + timedelta(hours=1))   # el año en curso se corta a la hora en punto
     n = nav("laura@x.com")
     r = n.get("/cliente/certificado")
     assert r.status_code == 302

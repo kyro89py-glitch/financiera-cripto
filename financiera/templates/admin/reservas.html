@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% from "macros.html" import ph, pill with context %}
+{% block titulo %}Prueba de pasivos{% endblock %}
+{% block clase_app %} ancha{% endblock %}
+{% block contenido %}
+{{ ph("Prueba de pasivos", "Cortes del árbol de Merkle con sumas sobre los saldos de los clientes. Cada cliente comprueba su hoja; la raíz y los totales se publican.") }}
+{% include "admin/_subnav.html" %}
+<div class="g2 ancho-izq">
+  <section class="panel">
+    <header><h3>Cortes</h3><form method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn sm primary" type="submit">Generar corte ahora</button></form></header>
+    {% if cortes %}<div class="list">{% for c in cortes %}
+      <div class="item"><div class="grow"><div class="t">Corte #{{ c.id }} · {{ c.ts|fecha }}</div>
+        <div class="d">{{ c.cuentas }} cuentas · {% for k, v in c.totales_d|dictsort %}{{ k }} {% if k == 'USD' %}{{ (v|int)|usd }}{% else %}{{ (v|int)|unidades(k) }}{% endif %}{{ ' · ' if not loop.last }}{% endfor %}</div>
+        <div class="d mono xs raiz">{{ c.raiz }}</div></div>
+        {{ pill('ok' if c.coincide else 'bad', 'Coincide con el libro' if c.coincide else 'No coincide con el libro') }}</div>{% endfor %}</div>
+    {% else %}<p class="small muted">Todavía no hay cortes. Genera el primero o prográmalo con <code>flask reservas-corte</code>.</p>{% endif %}
+  </section>
+  <section class="panel">
+    <header><h3>Qué prueba y qué no</h3></header>
+    <ul class="lista-simple small">
+      <li><b>Prueba:</b> que el total publicado incluye el saldo de cada cliente según el libro, sin hojas quitadas ni achicadas.</li>
+      <li><b>No prueba todavía:</b> que la plataforma tenga esos activos. Falta integrar la custodia (bancos y billeteras) para publicar los activos junto a los pasivos.</li>
+      <li>El control «coincide con el libro» vuelve a sumar el libro al momento del corte y lo compara con la raíz.</li>
+      <li>Conviene generar un corte por mes y avisar a los clientes. Cada corte queda en la bitácora.</li>
+    </ul>
+  </section>
+</div>
+{% endblock %}

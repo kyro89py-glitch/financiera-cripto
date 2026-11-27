@@ -351,6 +351,23 @@ def permisos():
                            pendientes=db.todos("SELECT * FROM autorizaciones WHERE accion = 'permisos' AND estado = 'pendiente'"))
 
 
+@bp.route("/prueba-de-pasivos", methods=["GET", "POST"])
+def reservas():
+    """Cortes de la prueba de pasivos. Generar uno queda en la bitácora."""
+    import json as _json
+
+    from . import reservas as rv
+    if request.method == "POST":
+        try:
+            cid = rv.crear_corte(g.usuario)
+            flash(f"Corte #{cid} generado. Cada cliente con saldo ya puede comprobar su hoja.", "ok")
+        except ValueError as e:
+            flash(str(e), "error")
+        return redirect(url_for("admin.reservas"))
+    lista = [dict(c, totales_d=_json.loads(c["totales"]), coincide=rv.control(c)) for c in rv.cortes()]
+    return render_template("admin/reservas.html", cortes=lista)
+
+
 @bp.get("/panel/reporte.csv", endpoint="reporte")
 @seguridad.requiere("reportes.exportar")
 def reporte():

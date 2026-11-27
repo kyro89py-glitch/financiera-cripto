@@ -67,7 +67,7 @@
 
   <footer class="p-pie">
     <p><b>Aviso de riesgo.</b> Las criptomonedas no son moneda de curso legal ni están garantizadas por el Banco Central del Paraguay. Su precio puede bajar con fuerza y puedes perder parte o todo lo invertido. Los resultados pasados no garantizan resultados futuros. Los precios mostrados son de referencia.</p>
-    <p class="small muted">{{ config.NOMBRE }} · v{{ VERSION }}</p>
+    <p class="small muted">{{ config.NOMBRE }} · v{{ VERSION }} · <a href="{{ url_for('auth.condiciones_publicas') }}">Condiciones</a> · <a href="{{ url_for('auth.reservas_publico') }}">Prueba de pasivos</a></p>
   </footer>
 </div>
 {% endblock %}

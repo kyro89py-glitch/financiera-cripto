@@ -34,10 +34,31 @@
     <ul class="xs muted lista-simple">
       <li>Se guardan el título, el enlace y la fecha de cada artículo; el texto del medio no se copia.</li>
       <li>Todo lo importado queda <b>en revisión</b> hasta que alguien lo publique.</li>
-      <li>Se puede automatizar con <code>flask noticias-importar URL --fuente "Medio"</code>.</li>
     </ul>
   </section>
 </div>
+<section class="panel" id="fuentes" style="margin-top:16px">
+  <header><h3>Fuentes con importación programada</h3><span class="meta">{{ fuentes|length }}</span></header>
+  {% if fuentes %}<div class="list">{% for f in fuentes %}
+    <div class="item fuente-item"><div class="grow">
+      <div class="t">{{ f.nombre }} {% if not f.activa %}<span class="pill warn">Pausada</span>{% endif %}</div>
+      <div class="d mono xs">{{ f.url }}</div>
+      <div class="d xs">{{ frecuencias.get(f.cada_min, f.cada_min ~ ' min') }} · {% if f.ultima %}último intento {{ f.ultima|hace }}: {{ f.resultado }}{% if f.fallos %} ({{ f.fallos }} fallo{{ 's' if f.fallos != 1 }} seguido{{ 's' if f.fallos != 1 }}){% endif %}{% else %}todavía sin importar{% endif %}</div></div>
+      <form method="post" class="row fuente-acc"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="id" value="{{ f.id }}">
+        <button class="btn sm" name="accion" value="importar_fuente">Importar ahora</button>
+        <button class="btn sm ghost" name="accion" value="{{ 'pausar' if f.activa else 'activar' }}">{{ 'Pausar' if f.activa else 'Reactivar' }}</button>
+        <button class="btn sm ghost" name="accion" value="quitar" aria-label="Quitar la fuente {{ f.nombre }}">Quitar</button></form>
+    </div>{% endfor %}</div>
+  {% else %}<p class="small muted">Todavía no hay fuentes registradas. Registra el canal RSS o Atom de un medio y se importa solo.</p>{% endif %}
+  <form method="post" class="fuente-nueva">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="fuente">
+    <label class="field" for="fu-nombre">Medio<input id="fu-nombre" name="nombre" required maxlength="80" placeholder="Nombre del medio"></label>
+    <label class="field" for="fu-url">Canal RSS o Atom<input id="fu-url" name="url" type="url" required placeholder="https://medio.com/rss"></label>
+    <label class="field" for="fu-cada">Frecuencia<select id="fu-cada" name="cada">{% for k, t in frecuencias.items() %}<option value="{{ k }}"{% if k == 60 %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+    <button class="btn" type="submit">Registrar fuente</button>
+  </form>
+  <p class="xs muted">La importación corre sola junto con el servicio de precios en vivo (o con <code>flask noticias-programadas</code> desde un programador de tareas). Necesita salida a internet desde el servidor; una fuente con 5 fallos seguidos se pausa y se avisa. Solo se aceptan canales https que no apunten a redes internas.</p>
+</section>
 <nav class="chips fila-scroll" aria-label="Estado" style="margin:16px 0 10px">
   <a href="{{ url_for('equipo.noticias') }}" aria-current="{{ 'true' if not estado else 'false' }}">Todas</a>
   {% for k, (c, t) in estados.items() %}<a href="{{ url_for('equipo.noticias', estado=k) }}" aria-current="{{ 'true' if estado == k else 'false' }}">{{ t }} <span class="num muted">{{ conteo.get(k, 0) }}</span></a>{% endfor %}

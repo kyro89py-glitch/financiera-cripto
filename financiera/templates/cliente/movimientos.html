@@ -75,6 +75,11 @@
       <p class="small muted">Resumen del año con depósitos, retiros, compras, ventas y resultado por moneda, para tu contador o para presentar a un banco.</p>
       <a class="btn sm" href="{{ url_for('cliente.certificado') }}">{{ icono('documento') }}Ver certificado</a>
     </section>
+    <section class="card">
+      <div class="ch"><h3>Prueba de pasivos</h3></div>
+      <p class="small muted">Comprueba en tu navegador que tu saldo está incluido en el total que publicamos de lo que debemos a los clientes.</p>
+      <a class="btn sm" href="{{ url_for('cliente.reservas') }}">{{ icono('cadena') }}Comprobar mi saldo</a>
+    </section>
   </div>
 </div>
 {% endblock %}

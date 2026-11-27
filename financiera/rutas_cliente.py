@@ -1,6 +1,7 @@
 """Portal del cliente."""
 import csv
 import io
+import json
 from decimal import Decimal
 
 from flask import Blueprint, Response, abort, current_app, flash, g, jsonify, redirect, render_template, request, url_for
@@ -907,6 +908,32 @@ def certificado(anio):
             "valor_final": cert["valor_final"], "aportes": cert["aportes"], "retiros": cert["retiros"], "realizado": cert["realizado"]})
     return render_template("cliente/certificado.html", cli=c, cert=cert, anios=anios, codigo=codigo, huella=huella,
                            simulado=exchange.modo() != "binance" or "simulado" in cert["venues"])
+
+
+@bp.get("/prueba-de-pasivos", defaults={"corte_id": None})
+@bp.get("/prueba-de-pasivos/<int:corte_id>")
+def reservas(corte_id):
+    """El cliente comprueba que su saldo está incluido en el total publicado del corte."""
+    from . import exchange
+    from . import reservas as rv
+    corte = db.uno("SELECT * FROM reservas_cortes WHERE id = ?", (corte_id,)) if corte_id else rv.ultimo()
+    if corte_id and not corte:
+        abort(404)
+    prueba = rv.prueba_de(corte, g.cliente["id"]) if corte else None
+    mios = db.todos("SELECT c.id, c.ts FROM reservas_cortes c JOIN reservas_hojas h ON h.corte_id = c.id WHERE h.cliente_id = ?"
+                    " ORDER BY c.id DESC LIMIT 12", (g.cliente["id"],))
+    return render_template("cliente/reservas.html", corte=corte, prueba=prueba, mios=mios, simulado=exchange.modo() != "binance")
+
+
+@bp.get("/prueba-de-pasivos/<int:corte_id>.json")
+def reservas_json(corte_id):
+    from . import reservas as rv
+    corte = db.uno("SELECT * FROM reservas_cortes WHERE id = ?", (corte_id,))
+    prueba = rv.prueba_de(corte, g.cliente["id"]) if corte else None
+    if not prueba:
+        abort(404)
+    return Response(json.dumps(prueba, ensure_ascii=False, indent=2), mimetype="application/json",
+                    headers={"Content-Disposition": f'attachment; filename="prueba-de-pasivos-{corte_id}.json"'})
 
 
 @bp.get("/estado-de-cuenta.csv")

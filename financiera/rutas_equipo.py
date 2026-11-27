@@ -367,13 +367,26 @@ def noticias():
                     raise nm.ErrorNoticia(f"No se pudo descargar el canal ({type(e).__name__}). Revisa la dirección o la conexión del servidor.") from None
                 nuevos, omitidos = nm.importar(datos, fuente, g.usuario)
                 flash(f"{nuevos} noticias nuevas quedaron en revisión ({omitidos} omitidas por repetidas o incompletas).", "ok")
+            elif f.get("accion") == "fuente":
+                nm.agregar_fuente(f.get("nombre"), f.get("url"), f.get("cada"), g.usuario)
+                flash("Fuente registrada: se importa sola con la frecuencia elegida. Lo importado queda en revisión.", "ok")
+            elif f.get("accion") in ("quitar", "pausar", "activar"):
+                nm.cambiar_fuente(f.get("id", type=int), f.get("accion"), g.usuario)
+                flash("Fuente actualizada.", "ok")
+            elif f.get("accion") == "importar_fuente":
+                fila = db.uno("SELECT * FROM fuentes_noticias WHERE id = ?", (f.get("id", type=int),))
+                if not fila:
+                    raise nm.ErrorNoticia("No existe esa fuente.")
+                nuevos, omitidos = nm.importar_fuente(fila, g.usuario)
+                flash(f"{fila['nombre']}: {nuevos} nuevas en revisión, {omitidos} omitidas.", "ok")
         except nm.ErrorNoticia as e:
             flash(str(e), "error")
         return redirect(url_for("equipo.noticias", estado=request.args.get("estado")))
     estado = request.args.get("estado") if request.args.get("estado") in nm.ESTADOS else None
     conteo = {r["estado"]: r["n"] for r in db.todos("SELECT estado, COUNT(*) AS n FROM noticias GROUP BY estado")}
     return render_template("equipo/noticias.html", lista=nm.todas(estado), estado=estado, estados=nm.ESTADOS, tipos=nm.TIPOS,
-                           importancia=nm.IMPORTANCIA, conteo=conteo, activos=db.todos("SELECT codigo FROM activos WHERE habilitado = 1 ORDER BY codigo"))
+                           importancia=nm.IMPORTANCIA, conteo=conteo, activos=db.todos("SELECT codigo FROM activos WHERE habilitado = 1 ORDER BY codigo"),
+                           fuentes=nm.fuentes(), frecuencias=nm.FRECUENCIAS)
 
 
 @bp.route("/solicitudes", methods=["GET", "POST"])

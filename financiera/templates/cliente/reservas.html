@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "macros.html" import ph with context %}
+{% block titulo %}Prueba de pasivos{% endblock %}
+{% block cabeza %}<script src="{{ url_for('static', filename='js/reservas.js') }}" defer></script>{% endblock %}
+{% block contenido %}
+{{ ph("Prueba de pasivos", "Comprueba que tu saldo está incluido en el total que publicamos de lo que debemos a los clientes.", volver=url_for('cliente.movimientos'), volver_txt="Movimientos") }}
+<div class="exp-aviso" style="margin-bottom:14px"><b>No es una prueba de reservas completa.</b> Prueba los pasivos según el libro de la plataforma; la comparación con los activos en custodia está pendiente de integración.{% if simulado %} Las operaciones se ejecutan en el simulador: los saldos no son dinero real.{% endif %}</div>
+{% if not corte %}
+<section class="card"><p class="small muted">Todavía no se publicó ningún corte.</p></section>
+{% elif not prueba %}
+<section class="card"><p class="small muted">No tenías saldo en el corte #{{ corte.id }} del {{ corte.ts|fecha }}, así que no hay una hoja tuya para comprobar.</p></section>
+{% else %}
+<script type="application/json" id="prueba-datos">{{ prueba|tojson }}</script>
+<div class="g2 ancho-izq">
+  <section class="card col">
+    <div class="ch" style="margin:0"><h3>Tu hoja en el corte #{{ prueba.corte }}</h3><span class="meta">{{ prueba.ts|fecha }}</span></div>
+    {% with saldos=prueba.saldos %}{% include "_saldos_tabla.html" %}{% endwith %}
+    <dl class="datos">
+      <div><dt>Tu secreto</dt><dd class="mono xs raiz">{{ prueba.nonce }}</dd></div>
+      <div><dt>Tu hoja</dt><dd class="mono xs raiz">{{ prueba.hoja }}</dd></div>
+      <div><dt>Pasos hasta la raíz</dt><dd class="num">{{ prueba.camino|length }}</dd></div>
+      <div><dt>Raíz publicada</dt><dd class="mono xs raiz">{{ prueba.raiz }}</dd></div>
+    </dl>
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      <button class="btn primary" type="button" data-verificar-pasivos>{{ icono('check') }}Verificar en este navegador</button>
+      <a class="btn" href="{{ url_for('cliente.reservas_json', corte_id=prueba.corte) }}">{{ icono('descargar') }}Descargar datos</a>
+    </div>
+    <ol class="verif-pasos" data-verif-resultado aria-live="polite" hidden></ol>
+    <p class="xs muted">El cálculo se hace en tu navegador con SHA-256, sin pedir nada al servidor. No compartas tu secreto: con él cualquiera podría identificar tu hoja.</p>
+  </section>
+  <section class="card col">
+    <div class="ch" style="margin:0"><h3>Total publicado</h3><span class="meta">{{ prueba.cuentas }} cuentas</span></div>
+    {% with saldos=prueba.totales %}{% include "_saldos_tabla.html" %}{% endwith %}
+    <p class="xs muted">Es el mismo total que figura en la <a href="{{ url_for('auth.reservas_publico') }}">página pública</a>.</p>
+    {% if mios|length > 1 %}<div class="chips">{% for m in mios %}<a href="{{ url_for('cliente.reservas', corte_id=m.id) }}"{% if m.id == prueba.corte %} aria-current="page"{% endif %}>#{{ m.id }} · {{ m.ts|dia }}</a>{% endfor %}</div>{% endif %}
+  </section>
+</div>
+{% endif %}
+{% endblock %}

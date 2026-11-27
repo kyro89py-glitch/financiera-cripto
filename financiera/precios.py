@@ -313,7 +313,8 @@ def cmd_vivo(cada, veces):
     if fuente() == "CoinGecko" and cada < 20:
         cada = 20  # el plan gratuito de CoinGecko admite unas 30 consultas por minuto
     click.echo(f"Precios en vivo desde {fuente()} cada {cada:g} s. Ctrl+C para detener.")
-    vuelta, espera, ult_poda = 0, cada, 0.0
+    vuelta, espera, ult_poda, ult_noticias, hilo_noticias = 0, cada, 0.0, 0.0, None
+    app = current_app._get_current_object()
     while True:
         inicio = _t.time()
         try:
@@ -331,6 +332,14 @@ def cmd_vivo(cada, veces):
         if inicio - ult_poda > 3600:
             podar_historial()
             ult_poda = inicio
+        if inicio - ult_noticias > 60 and not (hilo_noticias and hilo_noticias.is_alive()):
+            ult_noticias = inicio
+            try:
+                from . import noticias
+                if noticias.pendientes_de_importar():
+                    hilo_noticias = noticias.importar_en_segundo_plano(app)
+            except Exception as e:  # noqa: BLE001  las noticias nunca frenan los precios
+                click.echo(f"{ahora()}  Noticias: {type(e).__name__}", err=True)
         vuelta += 1
         if veces and vuelta >= veces:
             break

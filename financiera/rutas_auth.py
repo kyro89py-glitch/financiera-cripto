@@ -317,6 +317,17 @@ def condiciones_publicas():
     return render_template("condiciones_publicas.html", version=seg.TERMINOS_VERSION, comision=current_app.config["COMISION_ANUAL_PCT"])
 
 
+@bp.get("/prueba-de-pasivos")
+def reservas_publico():
+    """Raíz y totales del último corte de la prueba de pasivos. Sin datos de ningún cliente."""
+    import json as _json
+
+    from . import exchange, reservas
+    c = reservas.ultimo()
+    return render_template("reservas_publico.html", corte=c, totales=_json.loads(c["totales"]) if c else {},
+                           simulado=exchange.modo() != "binance")
+
+
 @bp.get("/sin-conexion")
 def sin_conexion():
     return render_template("sin_conexion.html")

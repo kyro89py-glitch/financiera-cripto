@@ -42,6 +42,11 @@ Mejoras propuestas en el informe de la 0.30 que no dependen de un proveedor exte
 - **Soporte en vivo:** la conversación se actualiza sola mientras está a la vista y se responde sin recargar, para el cliente y para el equipo, con «Visto» y aviso de «Equipo de soporte conectado» (actividad real en los últimos 5 minutos). Ctrl/⌘ + Enter envía.
 - **Las consultas automáticas ya no mantienen viva la sesión:** precios en vivo, libro, velas y chat se marcan como automáticas, así el cierre por inactividad se cumple aunque haya una pantalla abierta.
 
+### Transparencia y noticias
+- **Prueba de pasivos** (árbol de Merkle con sumas): Administración genera cortes de los saldos de los clientes (o con `flask reservas-corte`); se publica la raíz y el total por activo en una página pública sin datos de clientes, y cada cliente comprueba en su propio navegador (SHA-256 con Web Crypto, sin pedir nada al servidor) que su saldo está incluido, o descarga los datos para verificarlos con otro programa. Un control interno vuelve a sumar el libro y lo compara con la raíz. **No es una prueba de reservas completa:** comparar con los activos en custodia queda pendiente de integración.
+- **Fuentes de noticias registradas** con importación programada (cada 30 minutos a una vez por día) desde el servicio de precios en vivo, en un hilo aparte, o con `flask noticias-programadas`. Lo importado sigue quedando en revisión; una fuente con 5 fallos seguidos se pausa y se avisa. Necesita salida a internet desde el servidor.
+- **Descarga de canales protegida contra SSRF:** solo https y solo direcciones públicas, también en cada redirección.
+
 ## [0.30.0] - 2026-11-17
 
 Personalización e identidad. Los servicios financieros reales siguen deshabilitados; lo que se ejecuta en simulador se indica como tal.

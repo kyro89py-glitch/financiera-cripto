@@ -1,0 +1,5 @@
+{# saldos: {activo: unidades mínimas en texto} #}
+<div class="tablewrap"><table class="tabla">
+  <thead><tr><th>Activo</th><th class="r">Total</th></tr></thead>
+  <tbody>{% for k, v in saldos|dictsort %}<tr><td><b>{{ k }}</b></td><td class="r num">{% if k == 'USD' %}{{ (v|int)|usd }}{% else %}{{ (v|int)|unidades(k) }}{% endif %}</td></tr>{% endfor %}</tbody>
+</table></div>

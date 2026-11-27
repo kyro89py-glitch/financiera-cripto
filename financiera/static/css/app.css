@@ -86,7 +86,7 @@ nav.tabs a{position:relative;flex:1;display:flex;flex-direction:column;align-ite
 nav.tabs a[aria-current="page"]{color:var(--accent)}
 nav.tabs .badge{top:2px;right:calc(50% - 22px)}
 nav.tabs .pie{display:none}
-main{padding:20px 16px 100px;display:flex;flex-direction:column;gap:16px;min-width:0}
+.app main{padding:20px 16px 100px;display:flex;flex-direction:column;gap:16px;min-width:0}
 .app.sola main{padding-bottom:40px}
 
 /* ---------- componentes ---------- */
@@ -447,7 +447,7 @@ button.link{background:none;border:0;padding:0;color:var(--accent);font:inherit;
   nav.tabs a[aria-current="page"]{background:var(--accent-soft);color:var(--accent)}
   nav.tabs .badge{position:static;margin-left:auto;border:0}
   nav.tabs .pie{display:block;margin-top:auto;padding:12px;font-size:11.5px;color:var(--muted)}
-  main{padding:26px 28px 56px}
+  .app main{padding:26px 28px 56px}
 }
 @media (max-width:899px){
   .g2,.g2e{grid-template-columns:minmax(0,1fr)}
@@ -473,7 +473,7 @@ button.link{background:none;border:0;padding:0;color:var(--accent);font:inherit;
   .solo-imprimir{display:block}
   body{background:#fff;color:#000;font-size:12px}
   .app{display:block}
-  main{padding:0}
+  .app main{padding:0}
   .card{box-shadow:none;border-color:#ccc}
   .logo,.dot,.pill{-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .ec{border:0;padding:0}
@@ -679,7 +679,7 @@ html[data-ocultar] .ojo{color:var(--accent)}
 .ph h2,.saludo h2{font-family:var(--display)}
 .top{background:color-mix(in srgb,var(--bg) 82%,transparent);border-bottom-color:var(--line)}
 .brand h1{font-family:var(--display);font-size:16px;font-weight:700;letter-spacing:-.02em}
-.marca{width:30px;height:30px;flex:none;display:block}
+svg.marca{width:30px;height:30px;flex:none;display:block}
 nav.tabs a{transition:background-color .15s,color .15s}
 @media (min-width:900px){
   nav.tabs{padding:20px 12px}
@@ -761,10 +761,10 @@ nav.tabs a{transition:background-color .15s,color .15s}
 
 /* movimiento: entrada suave del contenido y botones con respuesta táctil */
 @media (prefers-reduced-motion:no-preference){
-  main > *{animation:entrar .5s var(--suave) both}
-  main > *:nth-child(2){animation-delay:.04s} main > *:nth-child(3){animation-delay:.08s}
-  main > *:nth-child(4){animation-delay:.12s} main > *:nth-child(5){animation-delay:.16s}
-  main > *:nth-child(n+6){animation-delay:.2s}
+  .app main > *{animation:entrar .5s var(--suave) both}
+  .app main > *:nth-child(2){animation-delay:.04s} .app main > *:nth-child(3){animation-delay:.08s}
+  .app main > *:nth-child(4){animation-delay:.12s} .app main > *:nth-child(5){animation-delay:.16s}
+  .app main > *:nth-child(n+6){animation-delay:.2s}
   .list .item,.tabla-activos tr,.dest-fila{transition:background-color .15s}
 }
 @keyframes entrar{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
@@ -927,7 +927,7 @@ nav.tabs a{transition:background-color .15s,color .15s}
   .comprobante{border:1px solid #999;background:#fff;color:#000;max-width:none}
   .comprobante *{color:#000!important}
   .comp-huella{background:#f3f3f3}
-  main{padding:0!important;margin:0!important}
+  .app main{padding:0!important;margin:0!important}
 }
 .segmentos form,form.segmentos{margin:0}.pat-saldos .oc{display:block}
 .comprobante > *{min-width:0}
@@ -1029,7 +1029,7 @@ a,button{touch-action:manipulation}
   .subnav{overflow-x:auto;scrollbar-width:none;scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch}
   .subnav::-webkit-scrollbar{display:none}
   .subnav a{scroll-snap-align:start;white-space:nowrap}
-  main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+  .app main{padding-bottom:calc(84px + env(safe-area-inset-bottom))}
 }
 
 /* ---- v0.30 · Mi cuenta: identidad, fotografía, preferencias, actividad ---- */
@@ -1323,7 +1323,7 @@ svg.qr{display:block;width:100%;height:auto}
 .exp-espacio{height:120px;border:1px dashed var(--line-strong);border-radius:10px;margin-bottom:8px}
 .exp-aviso{border:1px solid var(--warn,#b7791f);background:color-mix(in srgb,var(--warn,#b7791f) 10%,transparent);border-radius:10px;padding:10px 12px;font-size:13px}
 @media print{.expediente{max-width:none}.exp-aviso{border-color:#999;background:none}}
-.matriz input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}.matriz tr.fijo td{opacity:.7}
+.matriz input[type=checkbox]{width:24px;height:24px;accent-color:var(--accent)}.matriz tr.fijo td{opacity:.7}
 /* Límites personales */
 .autolim{display:flex;flex-direction:column;gap:6px;padding-bottom:10px;border-bottom:1px solid var(--line)}
 .autolim .field > .xs{display:block;font-weight:400;margin:2px 0 4px}
@@ -1349,3 +1349,15 @@ svg.qr{display:block;width:100%;height:auto}
 .verif-pasos{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px;font-size:13px}
 .verif-pasos li{padding:8px 10px;border-radius:10px;background:var(--surface-2)}.verif-pasos li.ok::before{content:"✓ ";color:var(--up);font-weight:700}
 .verif-pasos li.mal::before{content:"✕ ";color:var(--down);font-weight:700}
+/* Accesibilidad (v0.31) */
+.saltar{position:absolute;left:12px;top:-60px;z-index:1000;background:var(--accent);color:var(--accent-ink);padding:10px 16px;border-radius:10px;font-weight:700;text-decoration:none}
+.saltar:focus{top:12px;outline:3px solid var(--ink);outline-offset:2px}
+main#contenido:focus{outline:none}
+.badge,.badge-in{background:#C9283F}
+.check{min-height:28px;align-items:center}.check input{margin-top:0}
+button.link{min-height:28px}
+.chips [aria-current="true"] .muted,.chips [aria-pressed="true"] .muted{color:inherit;opacity:1}
+td > input[type=checkbox]:only-child,td > input[type=checkbox]:first-child{width:24px;height:24px;accent-color:var(--accent)}
+/* portada: los botones de la barra superior no se parten en dos líneas en pantallas angostas */
+.topin > .row{flex-wrap:nowrap;flex:none}
+@media (max-width:420px){.topin > .row .btn{padding:8px 12px;min-height:38px;font-size:13.5px}.topin .brand h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Recuperar contraseña{% endblock %}
 {% block layout %}
-<div class="login sola">
+<main id="contenido" class="login sola">
   <section class="form-lado">
     <div class="auth">
       <a class="volver" href="{{ url_for('auth.ingresar') }}">← Ingresar</a>
@@ -22,5 +22,5 @@
       <p class="note">Si tienes activada la verificación en dos pasos, también te vamos a pedir el código de tu aplicación. Al cambiar la contraseña se cierran todas tus sesiones.</p>
     </div>
   </section>
-</div>
+</main>
 {% endblock %}

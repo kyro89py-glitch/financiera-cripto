@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Abrir una cuenta{% endblock %}
 {% block layout %}
-<div class="registro">
+<main id="contenido" class="registro">
   <a class="volver" href="{{ url_for('inicio') }}">← Volver</a>
   <h2>Abre tu cuenta</h2>
   <p class="muted">Tarda unos minutos. Después subes tu cédula desde tu perfil y, cuando la verifiquemos, ya puedes operar.</p>
@@ -42,5 +42,5 @@
       <p class="small muted" style="text-align:center">¿Ya tienes cuenta? <a href="{{ url_for('auth.ingresar') }}">Ingresa</a></p>
     </section>
   </form>
-</div>
+</main>
 {% endblock %}

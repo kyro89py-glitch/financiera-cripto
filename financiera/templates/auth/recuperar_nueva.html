@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Contraseña nueva{% endblock %}
 {% block layout %}
-<div class="login sola">
+<main id="contenido" class="login sola">
   <section class="form-lado">
     <div class="auth">
       {% if invalido %}
@@ -28,5 +28,5 @@
       {% endif %}
     </div>
   </section>
-</div>
+</main>
 {% endblock %}

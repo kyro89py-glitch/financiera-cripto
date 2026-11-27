@@ -47,6 +47,13 @@ Mejoras propuestas en el informe de la 0.30 que no dependen de un proveedor exte
 - **Fuentes de noticias registradas** con importación programada (cada 30 minutos a una vez por día) desde el servicio de precios en vivo, en un hilo aparte, o con `flask noticias-programadas`. Lo importado sigue quedando en revisión; una fuente con 5 fallos seguidos se pausa y se avisa. Necesita salida a internet desde el servidor.
 - **Descarga de canales protegida contra SSRF:** solo https y solo direcciones públicas, también en cada redirección.
 
+### Accesibilidad
+- Revisión automática de las ~100 pantallas (celular, tema oscuro y claro): nombres accesibles de controles y botones, etiquetas, contraste de texto (WCAG AA), tamaño de toque (24 px), ids repetidos, idioma y título. Quedó en cero.
+- **Enlace «Saltar al contenido»** y región principal (`main`) en todas las pantallas, también en las públicas.
+- Contraste: el contador de avisos pasó a un rojo más oscuro (4,8:1 con texto blanco) y los contadores dentro de un filtro activo ya no quedan grises sobre fondo claro.
+- Casillas y opciones con área de toque de al menos 24 px; el campo oculto de usuario para gestores de contraseñas tiene nombre.
+- Corregido: el panel de marca de la pantalla de ingreso quedaba aplastado a 30 px por un estilo genérico, y en la portada los botones «Ingresar» y «Abrir cuenta» se partían en dos líneas en celulares.
+
 ## [0.30.0] - 2026-11-17
 
 Personalización e identidad. Los servicios financieros reales siguen deshabilitados; lo que se ejecuta en simulador se indica como tal.

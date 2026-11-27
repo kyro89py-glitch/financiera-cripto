@@ -3,7 +3,7 @@
 {% block titulo %}Ingresar{% endblock %}
 {% block cabeza %}<script src="{{ url_for('static', filename='js/escena3d.js') }}?v={{ VERSION }}" defer></script><script src="{{ url_for('static', filename='js/passkeys.js') }}?v={{ VERSION }}" defer></script>{% endblock %}
 {% block layout %}
-<div class="login">
+<main id="contenido" class="login">
   <section class="marca">
     <div class="col" style="gap:14px">
       <span class="lab" style="color:#7B93FF;opacity:1">Inversión en criptomonedas</span>
@@ -50,5 +50,5 @@
       <p class="note">Por seguridad, la cuenta se bloquea unos minutos tras {{ config.INTENTOS_LOGIN }} intentos fallidos.</p>
     </div>
   </section>
-</div>
+</main>
 {% endblock %}

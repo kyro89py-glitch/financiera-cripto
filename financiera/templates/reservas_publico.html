@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block titulo %}Prueba de pasivos{% endblock %}
 {% block layout %}
-<div class="registro reservas-pub">
+<main id="contenido" class="registro reservas-pub">
   <a class="volver" href="{{ url_for('inicio') }}">← Volver</a>
   <h2>Prueba de pasivos</h2>
   <p class="muted">Publicamos cuánto debemos en total a nuestros clientes, en un formato que cada cliente puede comprobar por su cuenta: su saldo está dentro de este total y nadie lo puede quitar sin que cambie la huella publicada.</p>
@@ -21,5 +21,5 @@
     <p>Cada cliente con saldo es una hoja del árbol, identificada por un secreto que solo conoce ese cliente, de modo que la hoja no revela de quién es. Cada nodo combina el hash de sus dos hijos con la suma de sus saldos, y la raíz resume a la vez la huella y el total. Si se quitara o se achicara una hoja, la raíz cambiaría.</p>
     <p>Los clientes comprueban su hoja en <b>Movimientos › Prueba de pasivos</b>, en su propio navegador, o descargan los datos para verificarlos con cualquier programa que calcule SHA-256. USD en centavos; criptomonedas en unidades de 1e-8.</p>
   </section>
-</div>
+</main>
 {% endblock %}

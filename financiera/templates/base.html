@@ -17,6 +17,7 @@
 {% block cabeza %}{% endblock %}
 </head>
 <body>
+<a class="saltar" href="#contenido">Saltar al contenido</a>
 {% if config.ENTORNO != 'produccion' %}<div class="entorno">Entorno de {{ config.ENTORNO }}: no usar con dinero ni datos reales.</div>{% endif %}
 <header class="top">
   <div class="topin">
@@ -65,7 +66,7 @@
     <div class="pie">{{ config.NOMBRE }} · v{{ VERSION }}</div>
   </nav>
   {% endif %}
-  <main>
+  <main id="contenido" tabindex="-1">
     {% with mensajes = get_flashed_messages(with_categories=true) %}
       {% for cat, msg in mensajes %}<div class="flash {{ cat }}" role="status">{{ msg }}</div>{% endfor %}
     {% endwith %}

@@ -2,7 +2,7 @@
 
 Este proyecto sigue [versionado semántico](https://semver.org/lang/es/). Las fechas son de Paraguay.
 
-## [0.32.0] - en curso
+## [0.32.0] - 2026-12-11
 
 Más mejoras que no dependen de un proveedor externo ni de una decisión de negocio. Los servicios financieros reales siguen deshabilitados.
 

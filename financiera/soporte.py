@@ -64,6 +64,8 @@ def responder(cid, autor, texto, del_equipo):
         c.execute("INSERT INTO consulta_mensajes (consulta_id, autor_id, del_equipo, texto, ts) VALUES (?, ?, ?, ?, ?)",
                   (cid, autor["id"], 1 if del_equipo else 0, texto, ts))
         c.execute("UPDATE consultas SET estado = ?, actualizada = ? WHERE id = ?", ("respondida" if del_equipo else "abierta", ts, cid))
+        if del_equipo:
+            c.execute("UPDATE consultas SET primera_respuesta_ts = ? WHERE id = ? AND primera_respuesta_ts IS NULL", (ts, cid))
     if del_equipo:
         notificaciones.notificar(q["usuario_id"], f"Respondimos tu consulta «{q['asunto']}».", f"/cliente/ayuda/{cid}", ts=ts, categoria="cuenta")
         auditoria.registrar("soporte.respuesta", f"consulta:{cid}", {"texto": f"Respondió la consulta #{cid}."}, usuario=autor, ts=ts)
@@ -76,7 +78,8 @@ def cerrar(cid, autor, del_equipo):
     q = db.uno("SELECT * FROM consultas WHERE id = ?", (cid,))
     if not q or (not del_equipo and q["usuario_id"] != autor["id"]):
         raise ErrorSoporte("No encontramos esa consulta.")
-    db.ejecutar("UPDATE consultas SET estado = 'cerrada', actualizada = ? WHERE id = ?", (ahora(), cid))
+    ts = ahora()
+    db.ejecutar("UPDATE consultas SET estado = 'cerrada', actualizada = ?, cerrada_ts = ? WHERE id = ?", (ts, ts, cid))
 
 
 def marcar_visto(cid, del_equipo):
@@ -124,10 +127,97 @@ def mensajes(cid):
 
 
 def cola(estado=None):
-    sql = ("SELECT q.*, u.nombre, u.email, (SELECT COUNT(*) FROM consulta_mensajes m WHERE m.consulta_id = q.id) AS n"
+    # espera_desde: primer mensaje del cliente que todavía no tiene respuesta del equipo (si la consulta espera respuesta)
+    sql = ("SELECT q.*, u.nombre, u.email, (SELECT COUNT(*) FROM consulta_mensajes m WHERE m.consulta_id = q.id) AS n,"
+           " CASE WHEN q.estado = 'abierta' THEN (SELECT MIN(m.ts) FROM consulta_mensajes m WHERE m.consulta_id = q.id AND m.del_equipo = 0"
+           "   AND m.id > COALESCE((SELECT MAX(e.id) FROM consulta_mensajes e WHERE e.consulta_id = q.id AND e.del_equipo = 1), 0)) END AS espera_desde"
            " FROM consultas q JOIN usuarios u ON u.id = q.usuario_id")
     args = ()
     if estado in ESTADOS:
         sql += " WHERE q.estado = ?"
         args = (estado,)
     return db.todos(sql + " ORDER BY CASE q.estado WHEN 'abierta' THEN 0 WHEN 'respondida' THEN 1 ELSE 2 END, q.actualizada DESC LIMIT 200", args)
+
+
+# ---------- tiempos de respuesta ----------
+def objetivo_min():
+    """Objetivo de primera respuesta en minutos (SOPORTE_OBJETIVO_MIN). Es una referencia interna, no una promesa al cliente."""
+    from flask import current_app
+    return int(current_app.config.get("SOPORTE_OBJETIVO_MIN", 240))
+
+
+def _percentil(valores, p):
+    if not valores:
+        return None
+    v = sorted(valores)
+    k = (len(v) - 1) * p
+    i = int(k)
+    return v[i] if i + 1 >= len(v) else v[i] + (v[i + 1] - v[i]) * (k - i)
+
+
+def _min_entre(a, b):
+    from .tiempo import leer
+    return max(0.0, (leer(b) - leer(a)).total_seconds() / 60)
+
+
+def metricas(dias=30, ts=None):
+    """Tiempos reales (minutos de reloj, sin descontar noches ni feriados) de las consultas abiertas en los últimos `dias`."""
+    from datetime import timedelta
+
+    from .tiempo import ahora_dt, iso, leer
+    fin = leer(ts) if ts else ahora_dt()
+    desde = iso(fin - timedelta(days=dias))
+    qs = db.todos("SELECT * FROM consultas WHERE creada >= ? ORDER BY creada", (desde,))
+    ids = [q["id"] for q in qs]
+    msgs = {}
+    if ids:
+        marcas = ",".join("?" * len(ids))
+        for m in db.todos(f"SELECT m.*, u.nombre FROM consulta_mensajes m JOIN usuarios u ON u.id = m.autor_id WHERE m.consulta_id IN ({marcas})"
+                          " ORDER BY m.consulta_id, m.id", ids):
+            msgs.setdefault(m["consulta_id"], []).append(m)
+    primera, resolucion, esperas, por_cat, por_persona = [], [], [], {}, {}
+    for q in qs:
+        if q["primera_respuesta_ts"]:
+            t = _min_entre(q["creada"], q["primera_respuesta_ts"])
+            primera.append(t)
+            por_cat.setdefault(q["categoria"], []).append(t)
+        if q["cerrada_ts"]:
+            resolucion.append(_min_entre(q["creada"], q["cerrada_ts"]))
+        # cada vez que el cliente escribe y el equipo contesta después: cuánto esperó y quién respondió
+        esperando = None
+        for m in msgs.get(q["id"], []):
+            if not m["del_equipo"]:
+                esperando = esperando or m["ts"]
+            elif esperando:
+                t = _min_entre(esperando, m["ts"])
+                esperas.append(t)
+                p = por_persona.setdefault(m["autor_id"], {"nombre": m["nombre"], "tiempos": []})
+                p["tiempos"].append(t)
+                esperando = None
+    obj = objetivo_min()
+    sin_resp = [q for q in qs if not q["primera_respuesta_ts"] and q["estado"] != "cerrada"]
+    abiertas = db.todos("SELECT * FROM consultas WHERE estado = 'abierta'")
+    pendientes = [_min_entre(r["espera_desde"], iso(fin)) for r in cola("abierta") if r["espera_desde"]]
+    return {
+        "dias": dias, "objetivo": obj, "nuevas": len(qs), "cerradas": sum(1 for q in qs if q["cerrada_ts"]),
+        "respondidas": len(primera), "sin_respuesta": len(sin_resp), "esperando_ahora": len(abiertas),
+        "espera_max_ahora": max(pendientes) if pendientes else None,
+        "fuera_objetivo_ahora": sum(1 for t in pendientes if t > obj),
+        "primera_mediana": _percentil(primera, .5), "primera_p90": _percentil(primera, .9),
+        "dentro_objetivo_pct": round(100 * sum(1 for t in primera if t <= obj) / len(primera)) if primera else None,
+        "respuesta_mediana": _percentil(esperas, .5), "resolucion_mediana": _percentil(resolucion, .5),
+        "por_categoria": sorted(({"categoria": k, "n": len(v), "mediana": _percentil(v, .5)} for k, v in por_cat.items()),
+                                key=lambda x: -x["n"]),
+        "por_persona": sorted(({"nombre": p["nombre"], "n": len(p["tiempos"]), "mediana": _percentil(p["tiempos"], .5)}
+                               for p in por_persona.values()), key=lambda x: -x["n"]),
+    }
+
+
+MIN_PARA_PUBLICAR = 10
+
+
+def tiempo_habitual():
+    """Mediana de primera respuesta de los últimos 30 días, para mostrar al cliente. None si hay menos de 10 respuestas:
+    con pocos datos el número no dice nada y no se muestra."""
+    m = metricas(30)
+    return m["primera_mediana"] if m["respondidas"] >= MIN_PARA_PUBLICAR else None

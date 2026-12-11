@@ -147,6 +147,20 @@ def f_fecha(iso_txt, con_hora=True):
     return f"{base}, {d.hour:02d}:{d.minute:02d}" if con_hora else base
 
 
+def f_duracion(minutos):
+    """Minutos → «45 min», «3 h 20 min», «2 d 4 h». None → «—»."""
+    if minutos is None:
+        return "—"
+    m = int(round(minutos))
+    if m < 60:
+        return f"{max(m, 1) if minutos > 0 else 0} min"
+    h, m = divmod(m, 60)
+    if h < 24:
+        return f"{h} h" + (f" {m} min" if m else "")
+    d, h = divmod(h, 24)
+    return f"{d} d" + (f" {h} h" if h else "")
+
+
 def f_hace(iso_txt):
     if not iso_txt:
         return "—"
@@ -257,6 +271,7 @@ def init_app(app):
         hace=f_hace,
     )
     app.jinja_env.filters["periodo"] = periodo_txt
+    app.jinja_env.filters["duracion"] = f_duracion
     from . import guarani
     app.jinja_env.filters["gs"] = guarani.fmt
     app.jinja_env.filters["compacto"] = compacto

@@ -1104,7 +1104,7 @@ def ayuda():
     q = (request.args.get("q") or "").strip().lower()[:40]
     faq = [f for f in soporte.FAQ if not q or q in f[1].lower() or q in f[2].lower()]
     return render_template("cliente/ayuda.html", faq=faq, q=q, categorias=soporte.CATEGORIAS, estados=soporte.ESTADOS,
-                           consultas=soporte.del_usuario(g.usuario["id"]))
+                           consultas=soporte.del_usuario(g.usuario["id"]), habitual=soporte.tiempo_habitual())
 
 
 @bp.route("/ayuda/<int:cid>", methods=["GET", "POST"])

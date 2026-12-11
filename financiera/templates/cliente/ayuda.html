@@ -26,6 +26,7 @@
     </section>
     <section class="panel" id="nueva">
       <header><h3>Nueva consulta</h3></header>
+      {% if habitual is not none %}<p class="small muted tiempo-hab">{{ icono('reloj') }} En los últimos 30 días respondimos la primera vez en {{ habitual|duracion }} (mediana).</p>{% endif %}
       <form class="col" method="post">
         <input type="hidden" name="csrf" value="{{ csrf_token() }}">
         <label class="field" for="categoria">Tema<select id="categoria" name="categoria" required>{% for k, t in categorias.items() %}<option value="{{ k }}">{{ t }}</option>{% endfor %}</select></label>

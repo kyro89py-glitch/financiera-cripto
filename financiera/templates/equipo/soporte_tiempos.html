@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% from "macros.html" import ph with context %}
+{% block titulo %}Tiempos de respuesta{% endblock %}
+{% block contenido %}
+{{ ph("Tiempos de respuesta", "Cuánto esperan los clientes, con consultas de los últimos " ~ m.dias ~ " días. Tiempo de reloj: incluye noches y feriados.", volver=url_for('equipo.soporte'), volver_txt="Soporte") }}
+<nav class="chips" aria-label="Período" style="margin-bottom:14px">{% for d in (7, 30, 90) %}<a href="{{ url_for('equipo.soporte_tiempos', dias=d) }}" aria-current="{{ 'true' if m.dias == d else 'false' }}">{{ d }} días</a>{% endfor %}</nav>
+<div class="kpis">
+  <div class="kpi"><span class="lab">Primera respuesta · mediana</span><b class="num">{{ m.primera_mediana|duracion }}</b><span class="xs muted">el 90 % en menos de {{ m.primera_p90|duracion }}</span></div>
+  <div class="kpi"><span class="lab">Dentro del objetivo ({{ m.objetivo|duracion }})</span><b class="num">{{ (m.dentro_objetivo_pct ~ ' %') if m.dentro_objetivo_pct is not none else '—' }}</b><span class="xs muted">{{ m.respondidas }} de {{ m.nuevas }} consultas respondidas</span></div>
+  <div class="kpi"><span class="lab">Cada respuesta · mediana</span><b class="num">{{ m.respuesta_mediana|duracion }}</b><span class="xs muted">también cuando el cliente vuelve a escribir</span></div>
+  <div class="kpi"><span class="lab">Hasta cerrarse · mediana</span><b class="num">{{ m.resolucion_mediana|duracion }}</b><span class="xs muted">{{ m.cerradas }} cerradas</span></div>
+</div>
+<div class="g2" style="margin-top:16px">
+  <section class="panel">
+    <header><h3>Ahora</h3></header>
+    <ul class="lista-simple small">
+      <li><b>{{ m.esperando_ahora }}</b> consulta{{ 's' if m.esperando_ahora != 1 }} esperando respuesta{% if m.espera_max_ahora is not none %}; la más antigua, hace {{ m.espera_max_ahora|duracion }}{% endif %}.</li>
+      <li><b>{{ m.fuera_objetivo_ahora }}</b> ya pasaron el objetivo.</li>
+      <li><b>{{ m.sin_respuesta }}</b> del período todavía sin ninguna respuesta.</li>
+    </ul>
+    <p class="xs muted">El objetivo es una referencia interna (<code>SOPORTE_OBJETIVO_MIN</code>), no una promesa a los clientes. A los clientes se les muestra la mediana de primera respuesta solo cuando hay al menos {{ minimo }} consultas respondidas en 30 días.</p>
+  </section>
+  <section class="panel">
+    <header><h3>Por tema</h3></header>
+    {% if m.por_categoria %}<div class="tablewrap"><table class="tabla"><thead><tr><th>Tema</th><th class="r">Respondidas</th><th class="r">Primera respuesta</th></tr></thead><tbody>
+      {% for c in m.por_categoria %}<tr><td>{{ categorias.get(c.categoria, c.categoria) }}</td><td class="r num">{{ c.n }}</td><td class="r num">{{ c.mediana|duracion }}</td></tr>{% endfor %}
+    </tbody></table></div>{% else %}<p class="small muted">Todavía no hay consultas respondidas en el período.</p>{% endif %}
+  </section>
+</div>
+<section class="panel" style="margin-top:16px">
+  <header><h3>Por persona del equipo</h3></header>
+  {% if m.por_persona %}<div class="tablewrap"><table class="tabla"><thead><tr><th>Persona</th><th class="r">Respuestas</th><th class="r">Tiempo de respuesta · mediana</th></tr></thead><tbody>
+    {% for p in m.por_persona %}<tr><td>{{ p.nombre }}</td><td class="r num">{{ p.n }}</td><td class="r num">{{ p.mediana|duracion }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  <p class="xs muted">Cuenta quién contestó cada mensaje que esperaba respuesta. Sirve para repartir la carga, no como ranking.</p>
+  {% else %}<p class="small muted">Sin respuestas en el período.</p>{% endif %}
+</section>
+{% endblock %}

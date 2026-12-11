@@ -699,7 +699,20 @@ def soporte():
     from . import soporte as sp
     estado = request.args.get("estado") if request.args.get("estado") in sp.ESTADOS else None
     conteo = {r["estado"]: r["n"] for r in db.todos("SELECT estado, COUNT(*) AS n FROM consultas GROUP BY estado")}
-    return render_template("equipo/soporte.html", cola=sp.cola(estado), estado=estado, estados=sp.ESTADOS, categorias=sp.CATEGORIAS, conteo=conteo)
+    from .tiempo import ahora_dt, leer
+    ahora_ = ahora_dt()
+    cola = [dict(c, espera_min=(ahora_ - leer(c["espera_desde"])).total_seconds() / 60 if c["espera_desde"] else None) for c in sp.cola(estado)]
+    return render_template("equipo/soporte.html", cola=cola, estado=estado, estados=sp.ESTADOS, categorias=sp.CATEGORIAS, conteo=conteo,
+                           objetivo=sp.objetivo_min())
+
+
+@bp.get("/soporte/tiempos")
+@seguridad.requiere("soporte.atender")
+def soporte_tiempos():
+    from . import soporte as sp
+    dias = request.args.get("dias", 30, type=int)
+    dias = dias if dias in (7, 30, 90) else 30
+    return render_template("equipo/soporte_tiempos.html", m=sp.metricas(dias), categorias=sp.CATEGORIAS, minimo=sp.MIN_PARA_PUBLICAR)
 
 
 @bp.route("/soporte/<int:cid>", methods=["GET", "POST"])

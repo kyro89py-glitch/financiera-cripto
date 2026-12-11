@@ -62,6 +62,8 @@ def create_app(config=None):
         # que recién se puede usar después de la espera. BANCOS (lista separada por comas) limita los bancos elegibles.
         RETIRO_REQUIERE_CUENTA=_env("RETIRO_REQUIERE_CUENTA", "1") == "1",
         CUENTA_RETIRO_ESPERA_HORAS=int(_env("CUENTA_RETIRO_ESPERA_HORAS", "24")),
+        # Objetivo interno de primera respuesta del soporte, en minutos (se usa para resaltar consultas demoradas).
+        SOPORTE_OBJETIVO_MIN=int(_env("SOPORTE_OBJETIVO_MIN", "240")),
         RETIRO_USDT_REDES=_env("RETIRO_USDT_REDES", ""), BANCOS=_env("BANCOS", ""),
         OFICINA_DIRECCION=_env("OFICINA_DIRECCION", ""),
         DEPOSITO_USDT_DIRECCION=_env("DEPOSITO_USDT_DIRECCION", ""),

@@ -1368,3 +1368,7 @@ td > input[type=checkbox]:only-child,td > input[type=checkbox]:first-child{width
 .cuenta-op.espera{opacity:.65}
 [data-campos][hidden]{display:none}
 .cuenta-ret .mono,.cuenta-op .mono,#destino .mono{white-space:nowrap}
+/* Tiempos del soporte (v0.32) */
+.espera{display:inline-flex;align-items:center;gap:4px;color:var(--muted);margin-top:2px}.espera svg{width:13px;height:13px}
+.espera.tarde{color:var(--down);font-weight:600}
+.tiempo-hab{display:flex;align-items:center;gap:6px;margin:0 0 8px}.tiempo-hab svg{width:14px;height:14px}

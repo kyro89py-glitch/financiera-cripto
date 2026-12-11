@@ -13,6 +13,11 @@ Más mejoras que no dependen de un proveedor externo ni de una decisión de nego
 - Direcciones USDT validadas: TRON con su suma de control; Ethereum y BNB Smart Chain por formato.
 - Los retiros pedidos antes de esta versión siguen funcionando: el equipo ve que no tienen cuenta registrada y confirma el destino con el cliente.
 
+### Tiempos de respuesta del soporte
+- **Equipo › Soporte › Tiempos de respuesta** (7, 30 o 90 días): mediana y percentil 90 de la primera respuesta, porcentaje dentro del objetivo, mediana de cada respuesta (también cuando el cliente vuelve a escribir) y de cierre, por tema y por persona. Tiempo de reloj, sin descontar noches ni feriados.
+- En la cola, cada consulta que espera respuesta muestra hace cuánto, y se resalta si pasó el objetivo interno (`SOPORTE_OBJETIVO_MIN`, 4 horas por defecto).
+- El cliente ve en Ayuda la mediana real de primera respuesta de los últimos 30 días, **solo si hay al menos 10 consultas respondidas**: con menos datos no se muestra ningún número.
+
 ## [0.31.0] - 2026-11-27
 
 Mejoras propuestas en el informe de la 0.30 que no dependen de un proveedor externo ni de una decisión de negocio. Los servicios financieros reales siguen deshabilitados: las operaciones se ejecutan en el simulador y así se indica en cada pantalla y documento que lo involucra.

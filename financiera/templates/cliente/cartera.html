@@ -4,7 +4,7 @@
 {% block clase_app %} ancha{% endblock %}
 {% block cabeza %}<script src="{{ url_for('static', filename='js/escena3d.js') }}?v={{ VERSION }}" defer></script>{% endblock %}
 {% block contenido %}
-<div class="ph"><div class="tit"><h2>Billetera</h2><p class="sub">Tu dinero y tus monedas: lo disponible, lo reservado y el resultado de cada una.</p></div>
+<div class="ph"><div class="tit"><h1>Billetera</h1><p class="sub">Tu dinero y tus monedas: lo disponible, lo reservado y el resultado de cada una.</p></div>
   <div class="acc"><a class="btn primary" href="{{ url_for('cliente.invertir') }}">Depositar</a><a class="btn" href="{{ url_for('cliente.retirar') }}">Retirar</a>
     <a class="btn" href="{{ url_for('cliente.convertir') }}">{{ icono('convertir') }}Convertir</a><a class="btn" href="{{ url_for('cliente.enviar') }}">{{ icono('enviar') }}Enviar</a></div></div>
 <nav class="subnav" aria-label="Billetera">

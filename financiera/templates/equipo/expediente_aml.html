@@ -5,7 +5,7 @@
 <a class="volver no-imprimir" href="{{ url_for('equipo.antilavado') }}">← Antilavado</a>
 <article class="expediente">
   <header class="exp-cab">
-    <div><h2>Expediente de alerta antilavado #{{ a.id }}</h2><p class="small muted">Generado el {{ ahora_txt }} por {{ g.usuario.nombre }} · {{ config.NOMBRE }}</p></div>
+    <div><h1>Expediente de alerta antilavado #{{ a.id }}</h1><p class="small muted">Generado el {{ ahora_txt }} por {{ g.usuario.nombre }} · {{ config.NOMBRE }}</p></div>
     <button class="btn sm no-imprimir" type="button" data-imprimir>{{ icono('descargar') }}Imprimir o guardar PDF</button>
   </header>
   <div class="exp-aviso">Borrador interno para preparar un reporte de operación sospechosa (ROS). El formato y el canal oficiales los define SEPRELAD: revisa y completa la información antes de presentarlo. Este documento contiene datos personales: no lo compartas fuera del área de Cumplimiento.</div>

@@ -3,7 +3,7 @@
 {% block layout %}
 <main id="contenido" class="registro">
   <a class="volver" href="{{ url_for('inicio') }}">← Volver</a>
-  <h2>Abre tu cuenta</h2>
+  <h1>Abre tu cuenta</h1>
   <p class="muted">Tarda unos minutos. Después subes tu cédula desde tu perfil y, cuando la verifiquemos, ya puedes operar.</p>
   {% if error %}<div class="flash error" role="alert">{{ error }}</div>{% endif %}
   <form class="col" method="post" action="{{ url_for('auth.abrir_cuenta') }}" autocomplete="on" style="gap:22px">

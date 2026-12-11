@@ -3,7 +3,7 @@
 {% block contenido %}
 <div class="auth auth-solo">
   <div>
-    <h2>{{ "Elige tu contraseña" if forzado else "Cambiar contraseña" }}</h2>
+    <h1>{{ "Elige tu contraseña" if forzado else "Cambiar contraseña" }}</h1>
     <p class="muted">{% if forzado %}Estás usando una contraseña temporal. Elige una propia para continuar.{% else %}Al cambiarla se cierran tus sesiones en otros dispositivos.{% endif %}</p>
   </div>
   {% if error %}<div class="flash error" role="alert">{{ error }}</div>{% endif %}

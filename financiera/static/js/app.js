@@ -2,6 +2,23 @@
 (function () {
   "use strict";
 
+  // ---- menús desplegables (<details>): Escape los cierra y devuelve el foco; también se cierran al tocar afuera o al salir con Tab ----
+  function cerrarMenu(d, enfocar) {
+    if (!d.open) return;
+    d.open = false;
+    if (enfocar) { var s = d.querySelector("summary"); if (s) s.focus(); }
+  }
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    document.querySelectorAll("details[open]:not(.pregunta-faq)").forEach(function (d) { if (d.contains(document.activeElement)) cerrarMenu(d, true); });
+  });
+  document.addEventListener("click", function (e) {
+    document.querySelectorAll("details.cuenta[open]").forEach(function (d) { if (!d.contains(e.target)) cerrarMenu(d, false); });
+  });
+  document.addEventListener("focusin", function (e) {
+    document.querySelectorAll("details.cuenta[open]").forEach(function (d) { if (!d.contains(e.target)) cerrarMenu(d, false); });
+  });
+
   // ---- cuentas de retiro: muestra los campos del tipo elegido (banco o billetera) ----
   document.querySelectorAll("[data-tipo-cuenta]").forEach(function (r) {
     r.addEventListener("change", function () {

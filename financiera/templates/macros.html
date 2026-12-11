@@ -20,7 +20,7 @@
 <div class="ph">
   <div class="tit">
     {% if volver %}<a class="volver" href="{{ volver }}">← {{ volver_txt }}</a>{% endif %}
-    <h2>{{ titulo }}</h2>
+    <h1>{{ titulo }}</h1>
     {% if sub %}<p class="sub">{{ sub }}</p>{% endif %}
   </div>
   {% if caller is defined %}<div class="acc">{{ caller() }}</div>{% endif %}

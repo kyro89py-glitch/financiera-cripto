@@ -3,7 +3,7 @@
 {% block layout %}
 <main id="contenido" class="registro reservas-pub">
   <a class="volver" href="{{ url_for('inicio') }}">← Volver</a>
-  <h2>Prueba de pasivos</h2>
+  <h1>Prueba de pasivos</h1>
   <p class="muted">Publicamos cuánto debemos en total a nuestros clientes, en un formato que cada cliente puede comprobar por su cuenta: su saldo está dentro de este total y nadie lo puede quitar sin que cambie la huella publicada.</p>
   <div class="exp-aviso"><b>No es una prueba de reservas completa.</b> Esto prueba los pasivos según nuestro libro. La comparación con los activos en custodia (cuentas bancarias y billeteras) está pendiente de integración: hoy no hay custodia real conectada.{% if simulado %} Las operaciones de la plataforma se ejecutan en el simulador.{% endif %}</div>
   {% if corte %}

@@ -210,7 +210,7 @@
 
 {# ---------------- página ---------------- #}
 <div class="saludo">
-  <div><span class="lab">{{ ['Buen día', 'Buenas tardes', 'Buenas noches'][0 if ahora_local().hour < 12 else (1 if ahora_local().hour < 19 else 2)] }}</span><h2>{{ cli.nombre.split()[0] }}</h2></div>
+  <div><span class="lab">{{ ['Buen día', 'Buenas tardes', 'Buenas noches'][0 if ahora_local().hour < 12 else (1 if ahora_local().hour < 19 else 2)] }}</span><h1>{{ cli.nombre.split()[0] }}</h1></div>
   <div class="row" style="gap:8px;flex-wrap:wrap;justify-content:flex-end">{{ kyc(cli) }}{% for v in pref.vistas %}<form method="post" action="{{ url_for('auth.preferencias_guardar') }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="accion" value="vista"><input type="hidden" name="i" value="{{ loop.index0 }}"><input type="hidden" name="volver" value="{{ url_for('cliente.inicio') }}"><button class="btn sm ghost vista-chip" type="submit" title="Aplicar la vista {{ v.nombre }}">{{ v.nombre }}</button></form>{% endfor %}<button class="btn sm ghost" type="button" data-abrir="d-panel">{{ icono('ajustes') }}Personalizar</button></div>
 </div>
 {% if cli.kyc_estado == 'observado' and cli.kyc_nota %}

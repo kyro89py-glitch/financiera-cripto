@@ -4,7 +4,7 @@
 {% block contenido %}
 {% set i = periodos.index(ec.periodo) %}
 <div class="ph no-imprimir">
-  <div class="tit"><a class="volver" href="{{ volver }}">← Volver</a><h2>Estado de cuenta</h2></div>
+  <div class="tit"><a class="volver" href="{{ volver }}">← Volver</a><h1>Estado de cuenta</h1></div>
   <div class="acc">
     <button class="btn" type="button" data-imprimir>{{ icono('imprimir') }}Imprimir o guardar PDF</button>
     <a class="btn" href="{{ url_csv }}">{{ icono('descargar') }}CSV</a>

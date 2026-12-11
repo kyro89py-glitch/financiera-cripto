@@ -5,11 +5,11 @@
   <section class="form-lado">
     <div class="auth">
       {% if invalido %}
-        <div class="col" style="gap:4px"><h2>El enlace ya no sirve</h2>
+        <div class="col" style="gap:4px"><h1>El enlace ya no sirve</h1>
           <p class="muted">Venció o ya se usó. Por seguridad, cada enlace funciona una sola vez y por tiempo limitado.</p></div>
         <a class="btn primary block" href="{{ url_for('auth.recuperar') }}">Pedir un enlace nuevo</a>
       {% else %}
-        <div class="col" style="gap:4px"><h2>Elige una contraseña nueva</h2>
+        <div class="col" style="gap:4px"><h1>Elige una contraseña nueva</h1>
           <p class="muted">Al menos 10 caracteres, con letras y números.</p></div>
         {% if error %}<div class="flash error" role="alert">{{ error }}</div>{% endif %}
         <form class="card col" method="post" autocomplete="off">

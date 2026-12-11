@@ -6,7 +6,7 @@
   <div class="id-cuerpo">
     <a class="id-foto" href="{{ url_for('cuenta.datos') }}#foto" aria-label="Cambiar fotografía">{{ avatar(u, "xl") }}<span class="id-lapiz" aria-hidden="true">{{ icono('camara') }}</span></a>
     <div class="id-nombre">
-      <h2>{{ u.nombre_publico or u.nombre }}{% if cli and cli.kyc_estado == 'verificado' %}<span class="sello" title="Identidad verificada" aria-label="Identidad verificada">✓</span>{% endif %}</h2>
+      <h1>{{ u.nombre_publico or u.nombre }}{% if cli and cli.kyc_estado == 'verificado' %}<span class="sello" title="Identidad verificada" aria-label="Identidad verificada">✓</span>{% endif %}</h1>
       <div class="id-sub">{% if u.usuario %}<a href="{{ url_for('cuenta.publico', nombre=u.usuario) }}">@{{ u.usuario }}</a>{% else %}<a href="{{ url_for('cuenta.datos') }}#usuario">Elige tu nombre de usuario</a>{% endif %} · {{ ROLES[u.rol] }}</div>
       <div class="id-chips">
         <button type="button" class="chip-dato" data-copiar="{{ codigo }}" title="Copiar identificador de cuenta"><span>ID</span><b class="mono">{{ codigo }}</b>{{ icono('copiar') }}</button>

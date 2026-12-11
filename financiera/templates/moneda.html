@@ -5,7 +5,7 @@
 {% block contenido %}
 <div class="ph">
   <div class="tit"><a class="volver" href="{{ url_for('auth.mercado') }}">← Mercado</a>
-    <h2 class="row" style="gap:12px"><span class="moneda-ico g" style="--c:{{ a.color }}">{{ a.codigo[0] }}</span>{{ a.nombre }} <span class="muted" style="font-weight:500">{{ a.codigo }}</span></h2></div>
+    <h1 class="row" style="gap:12px"><span class="moneda-ico g" style="--c:{{ a.color }}">{{ a.codigo[0] }}</span>{{ a.nombre }} <span class="muted" style="font-weight:500">{{ a.codigo }}</span></h1></div>
   <div class="acc">
     <form method="post" action="{{ url_for('auth.favorito', codigo=a.codigo) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><input type="hidden" name="volver" value="{{ request.path }}">
       <button class="btn{{ ' on' if favorito }}" type="submit" aria-pressed="{{ 'true' if favorito else 'false' }}"><span class="estrella{{ ' on' if favorito }}">{{ icono('estrella') }}</span>{{ "En favoritas" if favorito else "Agregar a favoritas" }}</button></form>

@@ -7,7 +7,7 @@
   <section class="marca">
     <div class="col" style="gap:14px">
       <span class="lab" style="color:#7B93FF;opacity:1">Inversión en criptomonedas</span>
-      <h2>Tu cartera, administrada con controles y trazabilidad.</h2>
+      <p class="lema">Tu cartera, administrada con controles y trazabilidad.</p>
       <p>Cada aporte se revisa antes de invertirse, cada movimiento queda registrado y puedes ver tu cartera en todo momento.</p>
     </div>
     {{ escena3d({"titulo": "", "grupos": [
@@ -23,7 +23,7 @@
   <section class="form-lado">
     <div class="auth">
       <div class="col" style="gap:4px">
-        <h2>Ingresar</h2>
+        <h1>Ingresar</h1>
         <p class="muted">Portal de clientes y panel del equipo.</p>
       </div>
       {% with mensajes = get_flashed_messages(with_categories=true) %}{% for cat, msg in mensajes %}<div class="flash {{ cat }}" role="status">{{ msg }}</div>{% endfor %}{% endwith %}

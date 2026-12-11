@@ -5,7 +5,7 @@
   <section class="form-lado">
     <div class="auth">
       <a class="volver" href="{{ url_for('auth.ingresar') }}">← Ingresar</a>
-      <div class="col" style="gap:4px"><h2>Recuperar contraseña</h2>
+      <div class="col" style="gap:4px"><h1>Recuperar contraseña</h1>
         <p class="muted">Te enviamos un enlace de un solo uso a tu correo. Vence en {{ config.RECUPERACION_MINUTOS }} minutos.</p></div>
       {% if enviado %}
         <div class="flash ok" role="status">Si el correo corresponde a una cuenta, en unos minutos vas a recibir el enlace. Revisa también la carpeta de correo no deseado.</div>

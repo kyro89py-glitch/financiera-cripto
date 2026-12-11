@@ -40,6 +40,12 @@ Medido con una base de carga (3.000 clientes, 160.000 asientos, 80.000 órdenes)
 - Concurrencia: 8 hilos comprando y vendiendo a la vez con 4 hilos leyendo pantallas durante 20 segundos, sin errores, sin saldos negativos y con la bitácora íntegra.
 - Los guiones de la prueba están en `scripts/carga/` (`sembrar.py`, `medir.py`, `concurrencia.py`).
 
+### Accesibilidad
+- **Un solo título principal (h1) por pantalla:** el título de cada página pasa a ser su h1 y el nombre de la marca deja de ser un encabezado; la pantalla de trading tiene un título para lectores de pantalla. El aspecto no cambia.
+- Los menús desplegables se cierran con Escape (y el foco vuelve al botón), al tocar afuera o al salir con Tab.
+- Filas del libro de órdenes y casillas de la matriz de permisos con al menos 24 px de alto.
+- Recorrido completo (85 pantallas) en celular, celular chico y escritorio, tema claro y oscuro: estado, desbordes, errores de consola, un h1 por pantalla, salto al contenido, nombres de controles, contraste y tamaño de toque, todo en cero.
+
 ## [0.31.0] - 2026-11-27
 
 Mejoras propuestas en el informe de la 0.30 que no dependen de un proveedor externo ni de una decisión de negocio. Los servicios financieros reales siguen deshabilitados: las operaciones se ejecutan en el simulador y así se indica en cada pantalla y documento que lo involucra.

@@ -2,7 +2,7 @@
 {% block titulo %}Certificado anual {{ cert.anio }}{% endblock %}
 {% block contenido %}
 <div class="ph no-imprimir">
-  <div class="tit"><a class="volver" href="{{ url_for('cliente.movimientos') }}">← Movimientos</a><h2>Certificado anual</h2></div>
+  <div class="tit"><a class="volver" href="{{ url_for('cliente.movimientos') }}">← Movimientos</a><h1>Certificado anual</h1></div>
   <div class="acc"><button class="btn" type="button" data-imprimir>{{ icono('imprimir') }}Imprimir o guardar PDF</button></div>
 </div>
 {% if anios|length > 1 %}<nav class="chips no-imprimir" aria-label="Años" style="margin-bottom:12px">{% for a in anios %}<a href="{{ url_for('cliente.certificado', anio=a) }}"{% if a == cert.anio %} aria-current="page"{% endif %}>{{ a }}</a>{% endfor %}</nav>{% endif %}

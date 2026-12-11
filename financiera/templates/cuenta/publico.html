@@ -4,7 +4,7 @@
 <article class="tarjeta-publica">
   <div class="id-banda" aria-hidden="true"></div>
   {% if p.foto %}<img class="avatar xl" src="{{ url_for('cuenta.foto', uid=p.id, v=p.foto_ts) }}" alt="Fotografía de {{ p.nombre }}">{% else %}<span class="avatar xl av-{{ p.avatar or 0 }}" aria-hidden="true">{{ iniciales(p.nombre) }}</span>{% endif %}
-  <h2>{{ p.nombre }}{% if p.verificado %}<span class="sello" title="Identidad verificada" aria-label="Identidad verificada">✓</span>{% endif %}</h2>
+  <h1>{{ p.nombre }}{% if p.verificado %}<span class="sello" title="Identidad verificada" aria-label="Identidad verificada">✓</span>{% endif %}</h1>
   <div class="id-sub">@{{ p.usuario }}</div>
   {% if p.bio %}<p>{{ p.bio }}</p>{% endif %}
   <div class="id-chips" style="justify-content:center">

@@ -40,7 +40,8 @@ def _resumen(conn):
     tablas = {}
     for t in ("usuarios", "clientes", "operaciones", "libro", "bitacora", "transferencias", "documentos"):
         tablas[t] = conn.execute(f"SELECT COUNT(*) AS n FROM {t}").fetchone()["n"]
-    saldos = {r["activo"]: r["s"] for r in conn.execute("SELECT activo, SUM(cantidad) AS s FROM libro GROUP BY activo")}
+    from .db import suma_unidades, unir
+    saldos = {r["activo"]: unir(r) for r in conn.execute(f"SELECT activo, {suma_unidades()} FROM libro GROUP BY activo")}
     ult = conn.execute("SELECT hash FROM bitacora ORDER BY id DESC LIMIT 1").fetchone()
     return {"tablas": tablas, "saldos": saldos, "bitacora_ultima": ult["hash"] if ult else None}
 

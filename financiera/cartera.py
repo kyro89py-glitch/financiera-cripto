@@ -50,13 +50,13 @@ def disponible(cliente_id, excepto_programada=None, ten=None):
 
 def activos_en_custodia():
     """Monedas que algún cliente tiene hoy."""
-    return [f["activo"] for f in db.todos("SELECT activo FROM libro WHERE activo != 'USD' GROUP BY activo"
-                                          " HAVING SUM(cantidad) > 0 ORDER BY activo")]
+    return [f["activo"] for f in db.todos(f"SELECT activo, {db.suma_unidades()} FROM libro WHERE activo != 'USD' GROUP BY activo"
+                                          " ORDER BY activo") if db.unir(f) > 0]
 
 
 def tenencias(cliente_id):
-    filas = db.todos("SELECT activo, SUM(cantidad) AS u FROM libro WHERE cliente_id = ? GROUP BY activo", (cliente_id,))
-    return {f["activo"]: f["u"] for f in filas if f["u"]}
+    filas = db.todos(f"SELECT activo, {db.suma_unidades()} FROM libro WHERE cliente_id = ? GROUP BY activo", (cliente_id,))
+    return {f["activo"]: db.unir(f) for f in filas if db.unir(f)}
 
 
 def posiciones(cliente_id, precios=None, ten=None):
@@ -150,14 +150,15 @@ def resumen_casa(precios=None):
     info = info_activos()
     por_cliente = defaultdict(int)
     por_activo = defaultdict(int)
-    for f in db.todos("SELECT cliente_id, activo, SUM(cantidad) AS u FROM libro GROUP BY cliente_id, activo"):
-        if not f["u"]:
+    for f in db.todos(f"SELECT cliente_id, activo, {db.suma_unidades()} FROM libro GROUP BY cliente_id, activo"):
+        u = db.unir(f)
+        if not u:
             continue
         if f["activo"] == "USD":
-            v = f["u"]
+            v = u
         else:
             p = precios.get(f["activo"])
-            v = valor_cent(f["activo"], f["u"], p["precio"]) if p else 0
+            v = valor_cent(f["activo"], u, p["precio"]) if p else 0
         por_cliente[f["cliente_id"]] += v
         por_activo[f["activo"]] += v
     total = sum(por_activo.values())
@@ -174,9 +175,9 @@ def resumen_casa(precios=None):
 
 # ---------- valuación en el pasado y estados de cuenta ----------
 def tenencias_hasta(cliente_id, ts):
-    filas = db.todos("SELECT activo, SUM(cantidad) AS u FROM libro WHERE cliente_id = ? AND ts <= ? GROUP BY activo",
+    filas = db.todos(f"SELECT activo, {db.suma_unidades()} FROM libro WHERE cliente_id = ? AND ts <= ? GROUP BY activo",
                      (cliente_id, ts))
-    return {f["activo"]: f["u"] for f in filas if f["u"]}
+    return {f["activo"]: db.unir(f) for f in filas if db.unir(f)}
 
 
 def precio_en(activo, ts):
@@ -195,6 +196,67 @@ def valor_en(cliente_id, ts):
     pr = {a: p for a, p in pr.items() if p["precio"] is not None}
     filas, total = posiciones(cliente_id, pr, ten)
     return total, filas
+
+
+class Valuador:
+    """Valúa la cartera de un cliente en muchos momentos con pocas consultas: lee su libro una vez y la historia de
+    precios de cada activo una vez, y responde cada momento en memoria. Da el mismo total que valor_en (mismas reglas
+    de precio: el último registrado hasta ese momento; si no hay, el primero; si no hay historia, el vigente)."""
+
+    def __init__(self, cliente_id):
+        self.libro = db.todos("SELECT ts, activo, cantidad FROM libro WHERE cliente_id = ? ORDER BY ts, id", (cliente_id,))
+        self._ts = [f["ts"] for f in self.libro]
+        self._series = {}
+        self._cache = {}
+        # tenencias acumuladas cada PASO asientos: cada consulta suma como mucho PASO asientos desde el punto anterior
+        self._puntos, ten = [{}], defaultdict(int)
+        for i, f in enumerate(self.libro, 1):
+            ten[f["activo"]] += f["cantidad"]
+            if i % self.PASO == 0:
+                self._puntos.append(dict(ten))
+
+    PASO = 128
+
+    def _serie(self, activo):
+        if activo not in self._series:
+            filas = db.todos("SELECT ts, precio FROM precios_historial WHERE activo = ? ORDER BY ts, id", (activo,))
+            if filas:
+                self._series[activo] = ([f["ts"] for f in filas], [Decimal(f["precio"]) for f in filas])
+            else:
+                f = db.uno("SELECT precio FROM precios WHERE activo = ?", (activo,))
+                self._series[activo] = ([], [Decimal(f["precio"])] if f else [])
+        return self._series[activo]
+
+    def precio(self, activo, ts):
+        from bisect import bisect_right
+        tss, prs = self._serie(activo)
+        if not prs:
+            return None
+        if not tss:
+            return prs[0]
+        i = bisect_right(tss, ts) - 1
+        return prs[i] if i >= 0 else prs[0]
+
+    def tenencias(self, ts):
+        from bisect import bisect_right
+        n = bisect_right(self._ts, ts)
+        k = n // self.PASO
+        ten = defaultdict(int, self._puntos[k])
+        for f in self.libro[k * self.PASO:n]:
+            ten[f["activo"]] += f["cantidad"]
+        return {a: u for a, u in ten.items() if u}
+
+    def total(self, ts):
+        if ts not in self._cache:
+            total = 0
+            for a, u in self.tenencias(ts).items():
+                if a == "USD":
+                    total += u
+                    continue
+                p = self.precio(a, ts)
+                total += valor_cent(a, u, p) if p is not None else 0
+            self._cache[ts] = total
+        return self._cache[ts]
 
 
 def periodos_cliente(cliente):
@@ -293,11 +355,16 @@ def serie_casa(dias=7, puntos=29):
     """Valor total gestionado a lo largo del tiempo: tenencias de cada momento por precios de cada momento."""
     fin = ahora_dt()
     ini = fin - timedelta(days=dias)
-    movs = db.todos("SELECT activo, cantidad, ts FROM libro ORDER BY ts, id")
-    cripto = sorted({m["activo"] for m in movs if m["activo"] != "USD"})
+    # saldos al inicio = saldos de hoy (suma por el índice de saldos) menos lo asentado en el período; después se recorren
+    # solo los asientos del período (antes se leía el libro entero en cada pedido)
+    movs = db.todos("SELECT activo, cantidad, ts FROM libro WHERE ts > ? ORDER BY ts, id", (iso(ini),))
+    ten = defaultdict(int, {f["activo"]: db.unir(f) for f in db.todos(f"SELECT activo, {db.suma_unidades()} FROM libro GROUP BY activo")})
+    for m in movs:
+        ten[m["activo"]] -= m["cantidad"]
+    cripto = sorted(({a for a in ten} | {m["activo"] for m in movs}) - {"USD"})
     hist = precios_mod.historial(cripto, iso(ini))
     vig = precios_mod.vigentes()
-    ten, ptr, j, out = defaultdict(int), defaultdict(int), 0, []
+    ptr, j, out = defaultdict(int), 0, []
     for k in range(puntos):
         t = iso(ini + (fin - ini) * k / (puntos - 1))
         while j < len(movs) and movs[j]["ts"] <= t:
@@ -332,8 +399,9 @@ def rendimiento(cliente_id, total_actual=None):
         flujos[t["ts"]] = flujos.get(t["ts"], 0) + (t["valor_cent"] if t["a_cliente"] == cliente_id else -t["valor_cent"])
     flujos = dict(sorted(flujos.items()))
     factor, previo = Decimal(1), 0
+    val = Valuador(cliente_id)
     for ts, neto in flujos.items():
-        despues, _ = valor_en(cliente_id, ts)
+        despues = val.total(ts)
         if previo > 0:
             factor *= Decimal(max(despues - neto, 0)) / Decimal(previo)
         previo = despues
@@ -343,7 +411,7 @@ def rendimiento(cliente_id, total_actual=None):
         factor *= Decimal(total_actual) / Decimal(previo)
     desde = next(iter(flujos))
     vig = precios_mod.vigentes()
-    btc0 = precio_en("BTC", desde)
+    btc0 = val.precio("BTC", desde)
     btc = float((vig["BTC"]["precio"] / btc0 - 1) * 100) if btc0 and "BTC" in vig else None
     from .tiempo import leer
     return {"twr": float((factor - 1) * 100), "desde": desde, "btc": btc, "dias": max(1, (ahora_dt() - leer(desde)).days)}
@@ -404,11 +472,18 @@ def serie_patrimonio(cliente_id, dias, puntos):
     primero = db.uno("SELECT MIN(ts) AS ts FROM libro WHERE cliente_id = ?", (cliente_id,))["ts"]
     if not primero:
         return []
+    from flask import g
+
     from .tiempo import leer
     ini = max(fin - timedelta(days=dias), leer(primero) - timedelta(hours=1)) if dias else leer(primero) - timedelta(hours=1)
-    asientos = db.todos("SELECT ts, activo, cantidad FROM libro WHERE cliente_id = ? ORDER BY ts, id", (cliente_id,))
-    activos = sorted({a["activo"] for a in asientos if a["activo"] != "USD"})
-    hist = precios_mod.historial(activos, iso(ini - timedelta(days=2))) if activos else {}
+    # el libro y la historia de precios se leen una vez por pedido aunque se pidan varios rangos (7 días, 1 mes…)
+    memo = g.setdefault("_patrimonio", {})
+    if cliente_id not in memo:
+        asientos = db.todos("SELECT ts, activo, cantidad FROM libro WHERE cliente_id = ? ORDER BY ts, id", (cliente_id,))
+        activos = sorted({a["activo"] for a in asientos if a["activo"] != "USD"})
+        desde_todo = iso(leer(primero) - timedelta(hours=1) - timedelta(days=2))
+        memo[cliente_id] = (asientos, activos, precios_mod.historial(activos, desde_todo) if activos else {})
+    asientos, activos, hist = memo[cliente_id]
     ten, i, ptr, out = defaultdict(int), 0, defaultdict(int), []
     for k in range(puntos):
         t = iso(ini + (fin - ini) * k / (puntos - 1))

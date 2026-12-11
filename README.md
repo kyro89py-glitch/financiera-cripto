@@ -249,6 +249,18 @@ Todas las opciones están comentadas en `.env.example`. Las principales:
 | `CONTROL_DUAL` | `1` (por defecto): límites, altas y bajas del equipo y cobro de comisiones necesitan la aprobación de otra persona. |
 | `TRANSFERENCIAS_REALES` | `0` (por defecto): las transferencias a bancos y billeteras externas son solo una demostración. Se activa únicamente con un proveedor de pagos autorizado. |
 
+### Prueba de carga
+
+Con una base de demostración (`flask sembrar-demo`) se arma una base grande y se mide cada pantalla:
+
+```bash
+DEMO_DB=/ruta/demo.db CARGA_DIR=/tmp/carga python scripts/carga/sembrar.py   # 3.000 clientes sintéticos
+CARGA_DIR=/tmp/carga python scripts/carga/medir.py 3                          # mediana, máximo y consultas por pantalla
+CARGA_DIR=/tmp/carga python scripts/carga/concurrencia.py                     # escrituras y lecturas a la vez
+```
+
+No reemplaza una prueba de carga externa sobre el servidor real (con gunicorn y HTTPS), que sigue pendiente.
+
 ### Pruebas
 
 ```bash

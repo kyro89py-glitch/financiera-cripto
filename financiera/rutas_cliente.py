@@ -155,7 +155,7 @@ def operar():
         return redirect(destino)
     proteccion = ""
     if r == "liquidada" and (tp or sl):
-        neto = db.uno("SELECT COALESCE(SUM(cantidad), 0) AS u FROM libro WHERE operacion_id = ? AND activo = ?", (opid, activo))["u"]
+        neto = db.unir(db.uno(f"SELECT {db.suma_unidades()} FROM libro WHERE operacion_id = ? AND activo = ?", (opid, activo)))
         try:
             if tp and sl:
                 programadas.crear_oco(g.cliente, activo, "venta", tp, sl, 0, g.usuario, cantidad=neto, proteccion=True)

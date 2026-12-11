@@ -28,12 +28,13 @@ def _flujos(cliente_id, desde):
     return dict(sorted(out.items()))
 
 
-def twr(cliente_id, desde, total_actual):
+def twr(cliente_id, desde, total_actual, val=None):
     """Rentabilidad ponderada por tiempo desde `desde` (sin que la distorsionen depósitos ni retiros), en %."""
-    previo, _ = cartera.valor_en(cliente_id, desde)
+    val = val or cartera.Valuador(cliente_id)
+    previo = val.total(desde)
     factor = Decimal(1)
     for ts, neto in _flujos(cliente_id, desde).items():
-        despues, _ = cartera.valor_en(cliente_id, ts)
+        despues = val.total(ts)
         if previo > 0:
             factor *= Decimal(max(despues - neto, 0)) / Decimal(previo)
         previo = despues
@@ -43,8 +44,8 @@ def twr(cliente_id, desde, total_actual):
     return float((factor - 1) * 100)
 
 
-def _cambio(activo, desde, vig):
-    p0 = cartera.precio_en(activo, desde)
+def _cambio(activo, desde, vig, val=None):
+    p0 = val.precio(activo, desde) if val else cartera.precio_en(activo, desde)
     if not p0 or activo not in vig:
         return None
     return float((vig[activo]["precio"] / p0 - 1) * 100)
@@ -58,15 +59,16 @@ def rendimientos(cliente_id, total, mercado):
     vig = precios.vigentes()
     top10 = [m["codigo"] for m in sorted((m for m in mercado if not m["estable"] and m["cap"]), key=lambda m: -m["cap"])[:10]]
     out = []
+    val = cartera.Valuador(cliente_id)
     for etiqueta, dias in PERIODOS:
         desde = iso(ahora_dt() - timedelta(days=dias))
         parcial = desde < primero
         if parcial:
             desde = primero
-        inicio, _ = cartera.valor_en(cliente_id, desde)
-        cambios = [c for c in (_cambio(a, desde, vig) for a in top10) if c is not None]
+        inicio = val.total(desde)
+        cambios = [c for c in (_cambio(a, desde, vig, val) for a in top10) if c is not None]
         out.append({"etiqueta": etiqueta, "dias": dias, "parcial": parcial, "inicio": inicio, "cambio": total - inicio,
-                    "twr": twr(cliente_id, desde, total), "btc": _cambio("BTC", desde, vig), "eth": _cambio("ETH", desde, vig),
+                    "twr": twr(cliente_id, desde, total, val), "btc": _cambio("BTC", desde, vig, val), "eth": _cambio("ETH", desde, vig, val),
                     "top10": sum(cambios) / len(cambios) if cambios else None})
     return out
 

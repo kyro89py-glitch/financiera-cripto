@@ -17,6 +17,12 @@ def ahora():
 
 
 def leer(texto):
+    # Camino rápido para el formato propio (AAAA-MM-DDTHH:MM:SSZ): fromisoformat es unas 10 veces más rápido que strptime.
+    if len(texto) == 20 and texto[10] == "T" and texto[-1] == "Z" and texto[4] == "-":
+        try:
+            return datetime.fromisoformat(texto)
+        except ValueError:
+            pass
     return datetime.strptime(texto, FORMATO).replace(tzinfo=timezone.utc)
 
 

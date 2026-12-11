@@ -30,6 +30,23 @@ def cerrar(_error=None):
         c.close()
 
 
+# ---- sumas de unidades sin desbordar ----
+# SQLite guarda enteros de 64 bits y SUM() falla con «integer overflow» pasando 9,2 × 10^18. Con unidades de 1e-8, eso
+# son unos 92.000 millones de monedas: una moneda de precio muy bajo (SHIB, PEPE) lo supera con medio millón de dólares
+# sumando a todos los clientes. Se suma por separado la parte entera (monedas) y el resto, y se unen en Python.
+ESCALA_UNIDADES = 100_000_000
+
+
+def suma_unidades(col="cantidad", alias="u"):
+    """Fragmento SELECT con la suma exacta en dos partes; unir() la recompone."""
+    return f"SUM({col} / {ESCALA_UNIDADES}) AS {alias}_a, SUM({col} % {ESCALA_UNIDADES}) AS {alias}_b"
+
+
+def unir(fila, alias="u"):
+    a = fila[f"{alias}_a"]
+    return 0 if a is None else a * ESCALA_UNIDADES + fila[f"{alias}_b"]
+
+
 def uno(sql, args=()):
     return conexion().execute(sql, args).fetchone()
 

@@ -23,6 +23,23 @@ Más mejoras que no dependen de un proveedor externo ni de una decisión de nego
 - Se revisa solo cada 5 minutos desde el servicio de precios en vivo (la bitácora completa, cada 6 horas) o con `flask vigilar`, y **avisa a Administración una sola vez cuando algo empeora** y cuando una falla se normaliza.
 - Los errores del servidor quedan guardados 30 días con su identificador de solicitud, sin datos personales.
 
+### Rendimiento y prueba de carga
+Medido con una base de carga (3.000 clientes, 160.000 asientos, 80.000 órdenes) y una clienta con 4.000 órdenes:
+
+| Pantalla | Antes | Ahora |
+| --- | --- | --- |
+| Inicio del cliente | 1.875 ms (21.384 consultas) | 246 ms (1.027) |
+| Análisis de cartera | 1.117 ms (12.352) | 146 ms |
+| Billetera | 716 ms (8.840) | 72 ms (63) |
+| Resumen del equipo | 566 ms | 211 ms |
+| Panel de administración | 255 ms | 39 ms |
+
+- **Corregido un error que aparece con volumen:** la suma de unidades de una moneda de precio muy bajo (SHIB, PEPE) entre todos los clientes pasaba el máximo de un entero de 64 bits con alrededor de medio millón de dólares en total, y Precios, Ejecución y el panel daban error 500. Las sumas ahora son exactas en dos partes. Se encontró con la prueba de carga y tiene prueba propia.
+- La rentabilidad y los gráficos de patrimonio valúan todos los momentos en memoria (`cartera.Valuador`), con el mismo resultado que antes (comprobado en 646 momentos y 45 series), en vez de varias consultas por momento.
+- Índices nuevos medidos (libro por cliente y fecha, por fecha y por operación; órdenes por cliente; operaciones liquidadas; bitácora por objeto), lectura de fechas 10 veces más rápida y el chequeo de integridad de la base pasa a la revisión completa.
+- Concurrencia: 8 hilos comprando y vendiendo a la vez con 4 hilos leyendo pantallas durante 20 segundos, sin errores, sin saldos negativos y con la bitácora íntegra.
+- Los guiones de la prueba están en `scripts/carga/` (`sembrar.py`, `medir.py`, `concurrencia.py`).
+
 ## [0.31.0] - 2026-11-27
 
 Mejoras propuestas en el informe de la 0.30 que no dependen de un proveedor externo ni de una decisión de negocio. Los servicios financieros reales siguen deshabilitados: las operaciones se ejecutan en el simulador y así se indica en cada pantalla y documento que lo involucra.

@@ -13,8 +13,8 @@ class ErrorConciliacion(Exception):
 
 
 def saldos_libro():
-    filas = db.todos("SELECT activo, SUM(cantidad) AS u FROM libro GROUP BY activo")
-    return {f["activo"]: f["u"] or 0 for f in filas}
+    filas = db.todos(f"SELECT activo, {db.suma_unidades()} FROM libro GROUP BY activo")
+    return {f["activo"]: db.unir(f) for f in filas}
 
 
 def activos_a_conciliar():

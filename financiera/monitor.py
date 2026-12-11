@@ -36,10 +36,12 @@ def chequeos(con_bitacora=True):
     # base de datos y disco
     ruta = cfg["DATABASE"]
     try:
-        ok = db.uno("PRAGMA quick_check")[0] == "ok"
+        # la revisión de integridad recorre toda la base: solo en la revisión completa (cada 6 horas o «Revisar ahora»)
+        ok = db.uno("PRAGMA quick_check")[0] == "ok" if con_bitacora else db.uno("SELECT COUNT(*) FROM sqlite_master")[0] > 0
         tam = os.path.getsize(ruta) / 1e6 if os.path.exists(ruta) else 0
         out.append(_c("base", "Base de datos", "ok" if ok else "falla", f"{tam:,.1f} MB".replace(",", "."),
-                      "" if ok else "La revisión rápida encontró problemas de integridad.", None if ok else "Restaura el último respaldo probado."))
+                      ("Integridad revisada ahora." if con_bitacora else "La integridad se revisa en la revisión completa.") if ok else
+                      "La revisión rápida encontró problemas de integridad.", None if ok else "Restaura el último respaldo probado."))
     except Exception as e:  # noqa: BLE001
         out.append(_c("base", "Base de datos", "falla", "sin respuesta", type(e).__name__))
     try:

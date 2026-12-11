@@ -131,8 +131,8 @@ def enviar(cliente, destino_texto, activo, monto_cent, usuario, clave, codigo=No
     ts = ts or ahora()
     nota = (nota or "").strip()[:120] or None
     with db.transaccion() as c:
-        saldo = c.execute("SELECT COALESCE(SUM(cantidad), 0) AS s FROM libro WHERE cliente_id = ? AND activo = ?",
-                          (cliente["id"], activo)).fetchone()["s"]
+        saldo = db.unir(c.execute(f"SELECT {db.suma_unidades()} FROM libro WHERE cliente_id = ? AND activo = ?",
+                                  (cliente["id"], activo)).fetchone())
         if cantidad > saldo:
             raise ErrorEnvio("Tu saldo cambió mientras preparabas el envío; vuelve a intentarlo.")
         if contador is not None:

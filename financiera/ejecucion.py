@@ -222,8 +222,8 @@ def registrar_plan(c, op, tramos, usuario, ts, usd_reservado=0):
     if otra and op["tipo"] not in ("aporte", "compra"):
         raise ErrorEjecucion(f"La operación #{otra['id']} de este cliente todavía se está ejecutando; termínala primero.")
     if op["tipo"] not in ("aporte", "compra"):  # las tenencias no pueden haber bajado entre el plan y ahora
-        ten = {r["activo"]: r["u"] for r in c.execute(
-            "SELECT activo, SUM(cantidad) AS u FROM libro WHERE cliente_id = ? GROUP BY activo", (op["cliente_id"],))}
+        ten = {r["activo"]: db.unir(r) for r in c.execute(
+            f"SELECT activo, {db.suma_unidades()} FROM libro WHERE cliente_id = ? GROUP BY activo", (op["cliente_id"],))}
         for t in tramos:
             if (t["cantidad_pedida"] or 0) > ten.get(t["activo"], 0):
                 raise ErrorEjecucion("Las tenencias del cliente cambiaron mientras se preparaba la operación; vuelve a intentarlo.")
@@ -389,8 +389,8 @@ def liquidar(opid, usuario, ts):
                 liquidado = max(0, min(monto, caja))
                 if liquidado:
                     _asiento(c, cid, "USD", -liquidado, CONCEPTO_PAGO[tipo], opid, ts)
-        negativo = c.execute("SELECT activo FROM libro WHERE cliente_id = ? GROUP BY activo HAVING SUM(cantidad) < 0",
-                             (cid,)).fetchone()
+        negativo = next((r for r in c.execute(f"SELECT activo, {db.suma_unidades()} FROM libro WHERE cliente_id = ? GROUP BY activo",
+                                              (cid,)) if db.unir(r) < 0), None)
         if negativo:
             raise ErrorEjecucion(f"La liquidación dejaría saldo negativo de {negativo['activo']}; revisa los tramos.")
         c.execute("UPDATE operaciones SET estado = 'liquidada', resuelto_ts = ?, resuelto_por = ?, liquidado_cent = ? WHERE id = ?",

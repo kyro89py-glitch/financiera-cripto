@@ -730,10 +730,10 @@ def moneda(codigo):
         ctx["tengo_u"] = ten.get(codigo, 0)
         ctx["tengo_usd"] = valor_cent(codigo, ctx["tengo_u"], vig["precio"]) if vig else 0
         ctx["caja"] = ten.get("USD", 0)
-        c = db.uno("SELECT SUM(importe_cent) AS usd, SUM(cantidad) AS u FROM ordenes WHERE cliente_id = ? AND activo = ? AND lado = 'compra'",
+        c = db.uno(f"SELECT SUM(importe_cent) AS usd, {db.suma_unidades()} FROM ordenes WHERE cliente_id = ? AND activo = ? AND lado = 'compra'",
                    (cli["id"], codigo))
-        if c["u"]:
-            ctx["promedio"] = Decimal(c["usd"]) / 100 / (Decimal(c["u"]) / 10 ** 8)
+        if db.unir(c):
+            ctx["promedio"] = Decimal(c["usd"]) / 100 / (Decimal(db.unir(c)) / 10 ** 8)
         ctx["ordenes"] = db.todos("SELECT * FROM ordenes WHERE cliente_id = ? AND activo = ? ORDER BY id DESC LIMIT 8", (cli["id"], codigo))
         resto = total - ctx["tengo_usd"]
         ctx["grupos"] = [g_ for g_ in ({"label": f"Tu {codigo}", "value": ctx["tengo_usd"], "col": a["color"]},
@@ -741,7 +741,7 @@ def moneda(codigo):
     else:
         casa = {x["activo"]: x for x in cartera.resumen_casa()["activos"]}
         ctx["tengo_usd"] = casa[codigo]["valor"] if codigo in casa else 0
-        ctx["tengo_u"] = db.uno("SELECT COALESCE(SUM(cantidad), 0) AS u FROM libro WHERE activo = ?", (codigo,))["u"]
+        ctx["tengo_u"] = db.unir(db.uno(f"SELECT {db.suma_unidades()} FROM libro WHERE activo = ?", (codigo,)))
         resto = sum(x["valor"] for x in casa.values()) - ctx["tengo_usd"]
         ctx["grupos"] = [g_ for g_ in ({"label": codigo, "value": ctx["tengo_usd"], "col": a["color"]},
                                        {"label": "Resto bajo gestión", "value": resto, "col": "#4A5878"}) if g_["value"] > 0]

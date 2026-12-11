@@ -78,8 +78,9 @@ def verificar(nonce, saldos, pasos, raiz, totales):
 def crear_corte(usuario=None, ts=None):
     ts = ts or ahora()
     hasta = db.uno("SELECT COALESCE(MAX(id), 0) AS m FROM libro WHERE ts <= ?", (ts,))["m"]
-    filas = db.todos("SELECT cliente_id, activo, SUM(cantidad) AS u FROM libro WHERE id <= ? AND ts <= ? GROUP BY cliente_id, activo HAVING u != 0",
-                     (hasta, ts))
+    filas = [dict(f, u=db.unir(f)) for f in db.todos(f"SELECT cliente_id, activo, {db.suma_unidades()} FROM libro WHERE id <= ? AND ts <= ?"
+                                                     " GROUP BY cliente_id, activo", (hasta, ts))]
+    filas = [f for f in filas if f["u"]]
     por = {}
     for f in filas:
         if f["u"] < 0:
@@ -130,8 +131,9 @@ def prueba_de(corte, cliente_id):
 
 def control(corte):
     """Control interno: el total de la raíz coincide con la suma del libro al momento del corte."""
-    libro = {f["activo"]: f["u"] for f in db.todos("SELECT activo, SUM(cantidad) AS u FROM libro WHERE id <= ? AND ts <= ? GROUP BY activo"
-                                                   " HAVING u != 0", (corte["libro_hasta"], corte["ts"]))}
+    libro = {f["activo"]: db.unir(f) for f in db.todos(f"SELECT activo, {db.suma_unidades()} FROM libro WHERE id <= ? AND ts <= ? GROUP BY activo",
+                                                       (corte["libro_hasta"], corte["ts"]))}
+    libro = {a: u for a, u in libro.items() if u}
     return canon(libro) == corte["totales"]
 
 

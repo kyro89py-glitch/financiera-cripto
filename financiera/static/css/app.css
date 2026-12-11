@@ -1372,3 +1372,10 @@ td > input[type=checkbox]:only-child,td > input[type=checkbox]:first-child{width
 .espera{display:inline-flex;align-items:center;gap:4px;color:var(--muted);margin-top:2px}.espera svg{width:13px;height:13px}
 .espera.tarde{color:var(--down);font-weight:600}
 .tiempo-hab{display:flex;align-items:center;gap:6px;margin:0 0 8px}.tiempo-hab svg{width:14px;height:14px}
+/* Estado del sistema (v0.32) */
+.estado-res{display:flex;align-items:center;gap:10px;padding:14px 16px;border-radius:var(--r);border:1px solid var(--line);background:var(--surface);margin-bottom:14px}
+.semaforo{width:14px;height:14px;border-radius:50%;flex:none;background:var(--up);box-shadow:0 0 0 4px color-mix(in srgb,var(--up) 20%,transparent)}
+.estado-aviso .semaforo,.semaforo.s-aviso{background:var(--warn,#d69e2e);box-shadow:0 0 0 4px color-mix(in srgb,var(--warn,#d69e2e) 22%,transparent)}
+.estado-falla .semaforo,.semaforo.s-falla{background:var(--down);box-shadow:0 0 0 4px color-mix(in srgb,var(--down) 22%,transparent)}
+.semaforo.sm{width:10px;height:10px;box-shadow:none}
+.chequeo .accion{margin-top:2px;color:var(--ink)}

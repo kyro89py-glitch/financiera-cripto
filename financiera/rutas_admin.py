@@ -17,7 +17,7 @@ def _guardia():
         return r
     if request.endpoint == "admin.ejecucion" and seguridad.puede("ejecucion.ver"):
         return None  # Cumplimiento también puede ver la ejecución y activar la pausa de emergencia
-    if request.endpoint in ("admin.panel", "admin.permisos", "admin.reporte") and seguridad.puede("panel.ver"):
+    if request.endpoint in ("admin.panel", "admin.permisos", "admin.reporte", "admin.estado") and seguridad.puede("panel.ver"):
         return None  # Cumplimiento ve el panel y la matriz de permisos, sin poder cambiar ajustes
     if g.usuario["rol"] != "admin":
         abort(403)
@@ -349,6 +349,19 @@ def permisos():
     return render_template("admin/permisos.html", permisos=seguridad.matriz_permisos(), descripcion=seguridad.DESCRIPCION_PERMISOS,
                            roles=seguridad.ROLES_EQUIPO, equipo=equipo, fijos=seguridad.PERMISOS_FIJOS, base=seguridad.PERMISOS,
                            pendientes=db.todos("SELECT * FROM autorizaciones WHERE accion = 'permisos' AND estado = 'pendiente'"))
+
+
+@bp.route("/estado", methods=["GET", "POST"])
+def estado():
+    """Estado del sistema: semáforo de chequeos internos y errores recientes."""
+    from . import monitor
+    if request.method == "POST":
+        lista = monitor.vigilar(con_bitacora=True)
+        auditoria.registrar("monitor.revisado", "sistema", {"texto": f"Revisó el estado del sistema: {monitor.resumen(lista)}."})
+        flash("Estado revisado ahora, incluida la bitácora completa.", "ok")
+        return redirect(url_for("admin.estado"))
+    lista = monitor.chequeos(con_bitacora=False)
+    return render_template("admin/estado.html", chequeos=lista, resumen=monitor.resumen(lista), errores=monitor.recientes(30))
 
 
 @bp.route("/prueba-de-pasivos", methods=["GET", "POST"])

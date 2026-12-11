@@ -18,6 +18,11 @@ Más mejoras que no dependen de un proveedor externo ni de una decisión de nego
 - En la cola, cada consulta que espera respuesta muestra hace cuánto, y se resalta si pasó el objetivo interno (`SOPORTE_OBJETIVO_MIN`, 4 horas por defecto).
 - El cliente ve en Ayuda la mediana real de primera respuesta de los últimos 30 días, **solo si hay al menos 10 consultas respondidas**: con menos datos no se muestra ningún número.
 
+### Estado del sistema
+- **Administración › Estado del sistema** (también lo ve Cumplimiento): semáforo de base de datos, disco, precios en vivo, ejecución, operaciones y autorizaciones atrasadas, alertas antilavado viejas, soporte fuera del objetivo, correo, push, fuentes de noticias, respaldos, clave de cifrado, equipo sin verificación en dos pasos, bitácora encadenada, prueba de pasivos y errores del servidor, cada uno con qué hacer.
+- Se revisa solo cada 5 minutos desde el servicio de precios en vivo (la bitácora completa, cada 6 horas) o con `flask vigilar`, y **avisa a Administración una sola vez cuando algo empeora** y cuando una falla se normaliza.
+- Los errores del servidor quedan guardados 30 días con su identificador de solicitud, sin datos personales.
+
 ## [0.31.0] - 2026-11-27
 
 Mejoras propuestas en el informe de la 0.30 que no dependen de un proveedor externo ni de una decisión de negocio. Los servicios financieros reales siguen deshabilitados: las operaciones se ejecutan en el simulador y así se indica en cada pantalla y documento que lo involucra.

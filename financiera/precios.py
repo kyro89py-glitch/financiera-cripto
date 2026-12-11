@@ -313,7 +313,7 @@ def cmd_vivo(cada, veces):
     if fuente() == "CoinGecko" and cada < 20:
         cada = 20  # el plan gratuito de CoinGecko admite unas 30 consultas por minuto
     click.echo(f"Precios en vivo desde {fuente()} cada {cada:g} s. Ctrl+C para detener.")
-    vuelta, espera, ult_poda, ult_noticias, hilo_noticias = 0, cada, 0.0, 0.0, None
+    vuelta, espera, ult_poda, ult_noticias, hilo_noticias, ult_vigilar, ult_bitacora = 0, cada, 0.0, 0.0, None, 0.0, 0.0
     app = current_app._get_current_object()
     while True:
         inicio = _t.time()
@@ -340,6 +340,16 @@ def cmd_vivo(cada, veces):
                     hilo_noticias = noticias.importar_en_segundo_plano(app)
             except Exception as e:  # noqa: BLE001  las noticias nunca frenan los precios
                 click.echo(f"{ahora()}  Noticias: {type(e).__name__}", err=True)
+        if inicio - ult_vigilar > 300:  # estado del sistema cada 5 minutos; la bitácora completa, cada 6 horas
+            ult_vigilar = inicio
+            try:
+                from . import monitor
+                completa = inicio - ult_bitacora > 6 * 3600
+                monitor.vigilar(con_bitacora=completa)
+                if completa:
+                    ult_bitacora = inicio
+            except Exception as e:  # noqa: BLE001  el monitor nunca frena los precios
+                click.echo(f"{ahora()}  Monitor: {type(e).__name__}", err=True)
         vuelta += 1
         if veces and vuelta >= veces:
             break

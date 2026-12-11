@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% from "macros.html" import ph, pill with context %}
+{% block titulo %}Estado del sistema{% endblock %}
+{% block clase_app %} ancha{% endblock %}
+{% block contenido %}
+{% call ph("Estado del sistema", "Chequeos internos de la plataforma. Se revisan solos cada 5 minutos y Administración recibe un aviso cuando algo empeora.") %}
+<form method="post"><input type="hidden" name="csrf" value="{{ csrf_token() }}"><button class="btn sm" type="submit">Revisar ahora</button></form>{% endcall %}
+{% include "admin/_subnav.html" %}
+{% set tonos = {"ok": "ok", "aviso": "warn", "falla": "bad"} %}
+{% set textos = {"ok": "Todo en orden", "aviso": "Hay puntos para revisar", "falla": "Hay fallas"} %}
+<div class="estado-res estado-{{ resumen }}" role="status"><span class="semaforo" aria-hidden="true"></span><b>{{ textos[resumen] }}</b><span class="small muted">· revisado {{ ahora()|fecha }}</span></div>
+<section class="panel">
+  <div class="list">{% for c in chequeos %}
+    <div class="item chequeo"><span class="semaforo sm s-{{ c.estado }}" aria-hidden="true"></span>
+      <div class="grow"><div class="t">{{ c.titulo }}</div><div class="d">{{ c.valor }}{% if c.detalle %} · {{ c.detalle }}{% endif %}</div>
+        {% if c.accion %}<div class="xs accion">{{ c.accion }}</div>{% endif %}</div>
+      {{ pill(tonos[c.estado], {"ok": "Bien", "aviso": "Revisar", "falla": "Falla"}[c.estado]) }}</div>
+  {% endfor %}</div>
+  <p class="xs muted">La bitácora completa se recalcula cada 6 horas y al tocar «Revisar ahora». Para un monitor externo usa <code>/salud</code>; desde un programador de tareas, <code>flask vigilar</code>.</p>
+</section>
+<section class="panel" style="margin-top:16px">
+  <header><h3>Errores recientes del servidor</h3><span class="meta">{{ errores|length }}</span></header>
+  {% if errores %}<div class="tablewrap"><table class="tabla"><thead><tr><th>Cuándo</th><th>Ruta</th><th>Error</th><th>Identificador</th></tr></thead><tbody>
+    {% for e in errores %}<tr><td class="num">{{ e.ts|fecha }}</td><td class="mono small">{{ e.metodo }} {{ e.ruta }}</td><td class="mono small">{{ e.tipo }}</td><td class="mono small">{{ e.rid or '—' }}</td></tr>{% endfor %}
+  </tbody></table></div>
+  <p class="xs muted">Sin datos personales. El identificador es el que ve la persona en la página de error: búscalo en el registro del servidor.</p>
+  {% else %}<p class="small muted">Sin errores en los últimos 30 días.</p>{% endif %}
+</section>
+{% endblock %}

@@ -130,4 +130,4 @@ def test_barrido_de_rutas(nav, ctx, quien):
         if quien == "laura@x.com" and privado:
             assert r.status_code in (302, 403, 404), (url, r.status_code)
         if quien in ("op@x.com", "cum@x.com") and url.startswith("/admin") and r.status_code == 200:
-            assert ep in ("admin.panel", "admin.permisos", "admin.reporte", "admin.ejecucion") and quien == "cum@x.com", (quien, url)
+            assert ep in ("admin.panel", "admin.permisos", "admin.reporte", "admin.ejecucion", "admin.estado") and quien == "cum@x.com", (quien, url)

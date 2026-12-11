@@ -98,6 +98,8 @@ def init_app(app):
     def _excepcion(exc):
         if exc is not None:
             log.error(json.dumps({"rid": g.get("rid"), "ruta": request.path, "error": exc.__class__.__name__}))
+            from . import monitor
+            monitor.registrar_error(exc)
 
     @app.get("/salud")
     def salud():

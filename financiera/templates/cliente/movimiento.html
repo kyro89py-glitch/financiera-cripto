@@ -15,6 +15,7 @@
       {% if o.liquidado_cent is not none and o.liquidado_cent != o.monto_cent %}<div><dt>Monto liquidado</dt><dd class="num">{{ o.liquidado_cent|usd }}</dd></div>{% endif %}
       {% if o.monto_pyg %}<div><dt>En guaraníes</dt><dd class="num">{{ o.monto_pyg|gs }} a {{ o.cambio_pyg|gs }} por dólar</dd></div>{% endif %}
       {% if o.tipo == 'aporte' %}<div><dt>Destino</dt><dd>{{ ("Cartera " ~ modelo.nombre) if modelo else "Saldo en dólares" }}</dd></div>{% endif %}
+      {% if cuenta %}<div><dt>Cuenta de destino</dt><dd>{{ cuenta.alias }} · {{ cuenta.entidad }} · <span class="mono">{{ cuenta.mascara }}</span></dd></div>{% endif %}
       {% if o.referencia %}<div><dt>Comprobante</dt><dd>{{ o.referencia }}</dd></div>{% endif %}
       {% if o.periodo %}<div><dt>Período</dt><dd>{{ o.periodo|periodo }}</dd></div>{% endif %}
       {% if o.motivo %}<div><dt>Motivo</dt><dd class="down">{{ o.motivo }}</dd></div>{% endif %}

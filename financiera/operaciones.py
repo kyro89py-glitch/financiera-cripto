@@ -57,6 +57,8 @@ def metodos(tipo="aporte"):
         out["efectivo"] = METODOS["efectivo"]
     if tipo == "aporte" and cfg.get("DEPOSITO_USDT_DIRECCION"):
         out["usdt"] = METODOS["usdt"]
+    if tipo == "retiro" and cfg.get("RETIRO_USDT_REDES"):
+        out["usdt"] = METODOS["usdt"]
     return out
 
 
@@ -230,7 +232,7 @@ def comision_operacion_pct():
     return Decimal(str(current_app.config.get("SIMULADOR_COMISION_PCT", 0)))
 
 
-def solicitar_retiro(cliente, monto, usuario, ts=None, en_guaranies=False, metodo="transferencia", solo_validar=False):
+def solicitar_retiro(cliente, monto, usuario, ts=None, en_guaranies=False, metodo="transferencia", solo_validar=False, cuenta_id=None):
     if metodo not in metodos("retiro"):
         raise ErrorNegocio("Elige cómo quieres cobrar.")
     if monto <= 0:
@@ -256,12 +258,19 @@ def solicitar_retiro(cliente, monto, usuario, ts=None, en_guaranies=False, metod
         if niveles.retirado_hoy(cliente["id"]) + monto > tope:
             raise ErrorNegocio(f"Superas el límite de retiros por día ({fmt_usd(tope)}). Si necesitas retirar más, escríbenos desde Ayuda.")
         _autolimite(cliente, "retiros_dia", monto)
+        cuenta = None
+        if metodo != "efectivo" and (cuenta_id or current_app.config.get("RETIRO_REQUIERE_CUENTA")):
+            from . import cuentas_retiro
+            try:
+                cuenta = cuentas_retiro.para_retiro(cliente["id"], cuenta_id, metodo, en_guaranies)
+            except cuentas_retiro.ErrorCuenta as e:
+                raise ErrorNegocio(str(e)) from None
         if solo_validar:
-            return {"monto": monto, "monto_pyg": monto_pyg, "cambio_pyg": cambio_pyg, "disponible": disponible}
+            return {"monto": monto, "monto_pyg": monto_pyg, "cambio_pyg": cambio_pyg, "disponible": disponible, "cuenta": cuenta}
         cur = c.execute(
-            "INSERT INTO operaciones (cliente_id, tipo, monto_cent, estado, creado, creado_por, monto_pyg, cambio_pyg, metodo)"
-            " VALUES (?, 'retiro', ?, 'pendiente', ?, ?, ?, ?, ?)",
-            (cliente["id"], monto, ts, usuario["id"] if usuario else None, monto_pyg, cambio_pyg, metodo))
+            "INSERT INTO operaciones (cliente_id, tipo, monto_cent, estado, creado, creado_por, monto_pyg, cambio_pyg, metodo, cuenta_retiro_id)"
+            " VALUES (?, 'retiro', ?, 'pendiente', ?, ?, ?, ?, ?, ?)",
+            (cliente["id"], monto, ts, usuario["id"] if usuario else None, monto_pyg, cambio_pyg, metodo, cuenta["id"] if cuenta else None))
         opid = cur.lastrowid
         auditoria.registrar("operacion.solicitada", f"operacion:{opid}",
                             {"texto": f"{cliente['nombre']} solicitó un retiro de {fmt_usd(monto)}.",
@@ -303,6 +312,9 @@ def requisitos(op, cli, usuario):
                     f"Falta registrar el origen de los fondos (aportes desde {fmt_usd(_umbral('UMBRAL_ORIGEN_FONDOS_USD'), 0)})"))
     if op["tipo"] == "aporte" and op["fuera_perfil"]:
         out.append((None, "La cartera tiene más riesgo que el perfil del cliente; el cliente lo confirmó al solicitar"))
+    if op["tipo"] == "retiro" and op["metodo"] != "efectivo":
+        out.append((True, "Cuenta de destino registrada a nombre del cliente") if op["cuenta_retiro_id"] else
+                   (None, "Sin cuenta de destino registrada: confirma con el cliente a qué cuenta a su nombre pagar"))
     if requiere_doble_firma(op):
         if op["estado"] == "pendiente":
             out.append((None, f"Requiere dos firmas (montos desde {fmt_usd(_umbral('UMBRAL_DOBLE_FIRMA_USD'), 0)}): tu aprobación sería la primera"))

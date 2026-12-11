@@ -108,6 +108,19 @@ def _recifrar(rotar):
             sets = ", ".join(f"{k} = ?" for k in nuevos)
             db.ejecutar(f"UPDATE usuarios SET {sets} WHERE id = ?", (*nuevos.values(), u["id"]))
             n_campos += len(nuevos)
+    for cta in db.todos("SELECT id, numero FROM cuentas_retiro"):
+        v = cta["numero"]
+        if not esta_cifrado(v):
+            nuevo = cifrar_texto(v)
+        elif rotar:
+            try:
+                nuevo = PREFIJO + f.rotate(v[len(PREFIJO):].encode()).decode()
+            except InvalidToken as e:
+                raise ErrorCifrado(f"La cuenta de retiro {cta['id']} no se puede leer con ninguna de las claves.") from e
+        else:
+            continue
+        db.ejecutar("UPDATE cuentas_retiro SET numero = ? WHERE id = ?", (nuevo, cta["id"]))
+        n_campos += 1
     for d in db.todos("SELECT * FROM documentos"):
         ruta = documentos.ruta(d)
         if not os.path.exists(ruta):

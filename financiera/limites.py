@@ -26,6 +26,7 @@ REGLAS = {
     "recuperar_email": (3, 3600),
     "datos": (15, 3600),
     "consulta": (30, 600),
+    "cuenta_retiro": (10, 600),
     "usuario_disp": (60, 600),
     "foto": (12, 3600),
     "push_prueba": (5, 600),

@@ -113,10 +113,25 @@ def operacion(opid):
                          "unidades": (Decimal(usd) / 100 / p["precio"]) if p else None})
     _, valor = cartera.posiciones(cli["id"], pr)
     modelo = db.uno("SELECT * FROM modelos WHERE codigo = ?", (op["modelo"],)) if op["modelo"] else None
+    from . import cuentas_retiro
+    cuenta = cuentas_retiro.obtener(cli["id"], op["cuenta_retiro_id"]) if op["cuenta_retiro_id"] else None
     return render_template("equipo/operacion.html", op=op, cli=cli, usuarios=usuarios, ordenes=ordenes, asientos=asientos,
+                           cuenta=cuenta, numero_completo=g.get("numero_cuenta"),
                            requisitos=operaciones.requisitos(op, cli, g.usuario), plan=plan, valor=valor, modelo=modelo,
                            doble=operaciones.requiere_doble_firma(op), tramos=ejecucion.tramos(opid),
                            estados_tramo=ejecucion.ESTADOS_TRAMO, pausada=ejecucion.pausada(), modo=exchange.modo())
+
+
+@bp.post("/operaciones/<int:opid>/cuenta")
+@seguridad.requiere("operaciones.aprobar")
+def operacion_cuenta(opid):
+    """Muestra el número completo de la cuenta de destino para hacer el pago. Queda en la bitácora."""
+    from . import cuentas_retiro
+    op = db.uno("SELECT * FROM operaciones WHERE id = ? AND tipo = 'retiro'", (opid,))
+    if not op or not op["cuenta_retiro_id"]:
+        abort(404)
+    g.numero_cuenta = cuentas_retiro.numero_completo(op["cuenta_retiro_id"], g.usuario, opid)
+    return operacion(opid)
 
 
 @bp.post("/operaciones/<int:opid>/reintentar", endpoint="reintentar")

@@ -17,6 +17,8 @@ def app(tmp_path):
         "EXIGIR_2FA_EQUIPO": False,
         "SESSION_COOKIE_SECURE": False,
         "PRECIO_MAX_MINUTOS": 60,
+        # Las pruebas anteriores a la v0.32 piden retiros sin cuenta registrada; las de cuentas de retiro lo activan.
+        "RETIRO_REQUIERE_CUENTA": False,
     })
     with app.app_context():
         base = {"BTC": "70000", "ETH": "2000", "USDT": "1", "SOL": "100", "BNB": "600", "XRP": "1", "LINK": "10",

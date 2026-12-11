@@ -2,6 +2,13 @@
 (function () {
   "use strict";
 
+  // ---- cuentas de retiro: muestra los campos del tipo elegido (banco o billetera) ----
+  document.querySelectorAll("[data-tipo-cuenta]").forEach(function (r) {
+    r.addEventListener("change", function () {
+      document.querySelectorAll("[data-campos]").forEach(function (c) { c.hidden = c.getAttribute("data-campos") !== r.value; });
+    });
+  });
+
   // Confirmaciones con un diálogo propio (no el del navegador): accesible, con foco atrapado y cierre con Escape.
   var dlgConf = null, pendiente = null;
   function dialogoConfirmar() {

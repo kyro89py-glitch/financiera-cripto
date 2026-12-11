@@ -58,6 +58,11 @@ def create_app(config=None):
         # Passkeys: identificador del sitio (por defecto, el dominio de URL_PUBLICA o del pedido).
         WEBAUTHN_RP_ID=_env("WEBAUTHN_RP_ID", ""),
         RETIRO_MAX_DIA_USD=int(_env("RETIRO_MAX_DIA_USD", "50000")),
+        # Cuentas de retiro: cada retiro por transferencia o USDT va a una cuenta registrada a nombre del cliente,
+        # que recién se puede usar después de la espera. BANCOS (lista separada por comas) limita los bancos elegibles.
+        RETIRO_REQUIERE_CUENTA=_env("RETIRO_REQUIERE_CUENTA", "1") == "1",
+        CUENTA_RETIRO_ESPERA_HORAS=int(_env("CUENTA_RETIRO_ESPERA_HORAS", "24")),
+        RETIRO_USDT_REDES=_env("RETIRO_USDT_REDES", ""), BANCOS=_env("BANCOS", ""),
         OFICINA_DIRECCION=_env("OFICINA_DIRECCION", ""),
         DEPOSITO_USDT_DIRECCION=_env("DEPOSITO_USDT_DIRECCION", ""),
         DEPOSITO_USDT_RED=_env("DEPOSITO_USDT_RED", "TRON (TRC-20)"),

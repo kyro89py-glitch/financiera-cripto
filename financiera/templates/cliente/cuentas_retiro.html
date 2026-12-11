@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% from "macros.html" import ph with context %}
+{% block titulo %}Cuentas de retiro{% endblock %}
+{% block contenido %}
+<a class="volver" href="{{ url_for('cliente.retirar') }}">← Retirar</a>
+{{ ph("Cuentas de retiro", "Las cuentas a tu nombre a las que te pagamos. Una cuenta nueva se puede usar " ~ espera ~ " horas después de agregarla, por tu seguridad.") }}
+{% if error %}<div class="flash error" role="alert">{{ error }}</div>{% endif %}
+<div class="g2">
+  <section class="card col">
+    <div class="ch" style="margin:0"><h3>Tus cuentas</h3><span class="meta">{{ cuentas|length }} de {{ max_cuentas }}</span></div>
+    {% for x in cuentas %}
+    <div class="cuenta-ret">
+      <span class="cuenta-ico" aria-hidden="true">{{ icono('billetera' if x.tipo == 'banco' else 'cadena') }}</span>
+      <div class="grow"><div class="t"><b>{{ x.alias }}</b> <span class="mono small">{{ x.mascara }}</span></div>
+        <div class="small muted">{{ x.entidad }}{% if x.moneda %} · {{ monedas[x.moneda]|lower }}{% endif %} · titular {{ x.titular }}</div>
+        <div class="xs {{ 'muted' if x.habilitada else 'aviso-espera' }}">{% if x.habilitada %}Lista para retirar · agregada el {{ x.creada|dia }}{% else %}{{ icono('reloj') }} Se puede usar desde {{ x.habilitada_desde|fecha }}{% endif %}</div></div>
+      <form method="post" action="{{ url_for('cliente.cuenta_retiro_borrar', cuenta_id=x.id) }}"><input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <button class="btn sm ghost" type="submit" aria-label="Borrar la cuenta {{ x.alias }}">Borrar</button></form>
+    </div>
+    {% else %}<p class="small muted">Todavía no registraste ninguna cuenta. Agrega la cuenta bancaria a tu nombre a la que quieres cobrar.</p>{% endfor %}
+    <ul class="lista-simple xs muted">
+      <li>Solo pagamos a cuentas a tu nombre: el documento del titular tiene que ser el tuyo.</li>
+      <li>Los números se guardan cifrados y se muestran enmascarados. El equipo ve el número completo solo para hacer el pago, y queda registrado.</li>
+      <li>Si recibes un aviso de una cuenta que no agregaste, bórrala y cambia tu contraseña.</li>
+    </ul>
+  </section>
+  {% if cuentas|length < max_cuentas %}
+  <form class="card col" method="post" autocomplete="off">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <h3>Agregar una cuenta</h3>
+    {% set tipo = form.get('tipo', 'banco') %}
+    {% if redes %}<div class="chips" role="radiogroup" aria-label="Tipo de cuenta">
+      <label><input type="radio" name="tipo" value="banco"{% if tipo != 'usdt' %} checked{% endif %} data-tipo-cuenta><span>Cuenta bancaria</span></label>
+      <label><input type="radio" name="tipo" value="usdt"{% if tipo == 'usdt' %} checked{% endif %} data-tipo-cuenta><span>Billetera USDT</span></label>
+    </div>{% else %}<input type="hidden" name="tipo" value="banco">{% endif %}
+    <div class="col" data-campos="banco"{% if tipo == 'usdt' %} hidden{% endif %}>
+      <label class="field" for="cr-entidad">Banco
+        {% if bancos %}<select id="cr-entidad" name="entidad">{% for b in bancos %}<option{% if form.get('entidad') == b %} selected{% endif %}>{{ b }}</option>{% endfor %}</select>
+        {% else %}<input id="cr-entidad" name="entidad" maxlength="60" value="{{ form.get('entidad', '') }}" placeholder="Nombre del banco">{% endif %}</label>
+      <label class="field" for="cr-moneda">Moneda de la cuenta<select id="cr-moneda" name="moneda">{% for k, t in monedas.items() %}<option value="{{ k }}"{% if form.get('moneda') == k %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+      <label class="field" for="cr-numero">Número de cuenta<input id="cr-numero" name="numero" inputmode="numeric" maxlength="30" value="{{ form.get('numero', '') }}"></label>
+      <label class="field" for="cr-doc">Documento del titular<span class="xs muted">Tiene que ser el tuyo ({{ g.cliente.documento }}).</span><input id="cr-doc" name="titular_doc" maxlength="20" value="{{ form.get('titular_doc', '') }}"></label>
+    </div>
+    {% if redes %}<div class="col" data-campos="usdt"{% if tipo != 'usdt' %} hidden{% endif %}>
+      <label class="field" for="cr-red">Red<select id="cr-red" name="red">{% for k, t in redes.items() %}<option value="{{ k }}"{% if form.get('red') == k %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+      <label class="field" for="cr-dir">Dirección de tu billetera<input id="cr-dir" name="direccion" maxlength="64" spellcheck="false" class="mono" value="{{ form.get('direccion', '') }}"></label>
+      <label class="check"><input type="checkbox" name="propia" value="1"><span class="small">La billetera es mía y la controlo yo (no es de un exchange a nombre de otra persona).</span></label>
+      <p class="xs muted">Revisa la red: un envío a una red equivocada se pierde.</p>
+    </div>{% endif %}
+    <label class="field" for="cr-alias">Nombre para reconocerla (opcional)<input id="cr-alias" name="alias" maxlength="40" value="{{ form.get('alias', '') }}" placeholder="Por ejemplo: Cuenta sueldo"></label>
+    <label class="field" for="cr-clave">Tu contraseña<input id="cr-clave" name="clave" type="password" autocomplete="current-password" required></label>
+    {% if totp %}<label class="field" for="cr-codigo">Código de verificación<input id="cr-codigo" name="codigo" inputmode="numeric" autocomplete="one-time-code" maxlength="6" required></label>{% endif %}
+    <button class="btn primary" type="submit" style="align-self:flex-start">Agregar cuenta</button>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

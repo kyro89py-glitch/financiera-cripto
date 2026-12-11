@@ -29,6 +29,7 @@ TIPOS_OP = {"aporte": "Aporte", "retiro": "Retiro", "comision": "Comisión de ge
 ICONOS = {
     "enviar": '<path d="M4 12l16-8-6 16-2.5-6.5z"/><path d="M11.5 13.5L20 4"/>',
     "mercado": '<path d="M4 19V5M4 19h16M8 15l3-4 3 2 5-7"/>',
+    "reloj": '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
     "billetera": '<path d="M4 7a2 2 0 0 1 2-2h11v4M4 7v10a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1H6a2 2 0 0 1-2-2z"/><circle cx="16" cy="14" r="1.2"/>',
     "estrella": '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z"/>',
     "tema": '<path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/>',

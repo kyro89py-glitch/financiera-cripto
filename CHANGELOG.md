@@ -2,6 +2,17 @@
 
 Este proyecto sigue [versionado semántico](https://semver.org/lang/es/). Las fechas son de Paraguay.
 
+## [0.32.0] - en curso
+
+Más mejoras que no dependen de un proveedor externo ni de una decisión de negocio. Los servicios financieros reales siguen deshabilitados.
+
+### Cuentas de retiro registradas
+- Cada retiro por transferencia (o USDT, si se habilita `RETIRO_USDT_REDES`) va a una **cuenta registrada a nombre del cliente**: el documento del titular tiene que ser el suyo. Hasta 5 cuentas por cliente.
+- Agregar una cuenta pide la contraseña (y el código de verificación si está activo), se avisa como aviso de seguridad y la cuenta **recién se puede usar 24 horas después** (`CUENTA_RETIRO_ESPERA_HORAS`). Borrarla rige en el acto, salvo que tenga un retiro en curso.
+- Los números se guardan **cifrados** (también entran en la rotación de claves) y se muestran enmascarados. El equipo ve el destino en la operación y el número completo solo con «Ver número», que queda en la bitácora.
+- Direcciones USDT validadas: TRON con su suma de control; Ethereum y BNB Smart Chain por formato.
+- Los retiros pedidos antes de esta versión siguen funcionando: el equipo ve que no tienen cuenta registrada y confirma el destino con el cliente.
+
 ## [0.31.0] - 2026-11-27
 
 Mejoras propuestas en el informe de la 0.30 que no dependen de un proveedor externo ni de una decisión de negocio. Los servicios financieros reales siguen deshabilitados: las operaciones se ejecutan en el simulador y así se indica en cada pantalla y documento que lo involucra.

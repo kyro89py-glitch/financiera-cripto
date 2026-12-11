@@ -157,9 +157,20 @@ def cmd_sembrar():
             operaciones.aprobar(opid, cu_u, ts=ts2, precios_usar=precios_en(ts2))
         return opid
 
+    def cuenta_retiro(clave, dias):
+        """Cuenta bancaria de demostración a nombre del cliente, registrada antes del retiro (ya pasó la espera)."""
+        from . import cuentas_retiro
+        hay = cuentas_retiro.lista(cli[clave])
+        if hay:
+            return hay[0]["id"]
+        c0 = fila(clave)
+        return cuentas_retiro.agregar(c0, usuario_de(clave), {"tipo": "banco", "entidad": "Banco de demostración", "moneda": "USD",
+                                                               "numero": f"{7300120000 + c0['id'] * 7919}", "titular_doc": c0["documento"],
+                                                               "alias": "Cuenta en dólares"}, ts=t(dias + 1.5))
+
     def retiro(clave, monto_usd, dias, rechazo=None):
         ts0 = t(dias)
-        opid = operaciones.solicitar_retiro(fila(clave), monto_usd * 100, usuario_de(clave), ts=ts0)
+        opid = operaciones.solicitar_retiro(fila(clave), monto_usd * 100, usuario_de(clave), ts=ts0, cuenta_id=cuenta_retiro(clave, dias))
         ts1 = t(dias, 0, -40)
         if rechazo:
             operaciones.rechazar(opid, op_u, rechazo, ts=ts1)
@@ -196,7 +207,7 @@ def cmd_sembrar():
             cuentas.aceptar_terminos(u, ts=db.uno("SELECT creado FROM clientes WHERE id = ?", (cli[clave],))["creado"])
 
     operaciones.solicitar_aporte(fila("hugo"), 200000, "equilibrio", "TRF-552019", usuario_de("hugo"), ts=t(0, 7))
-    operaciones.solicitar_retiro(fila("ruben"), 150000, usuario_de("ruben"), ts=t(0, 5))
+    operaciones.solicitar_retiro(fila("ruben"), 150000, usuario_de("ruben"), ts=t(0, 5), cuenta_id=cuenta_retiro("ruben", 0))
     operaciones.solicitar_aporte(fila("patricia"), 500000, "impulso", "TRF-552311", usuario_de("patricia"), ts=t(0, 3),
                                  acepta_riesgo=True)
     agro_op = operaciones.solicitar_aporte(fila("agro"), 3000000, "equilibrio", "TRF-552408", usuario_de("agro"), ts=t(0, 2))

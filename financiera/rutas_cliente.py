@@ -647,14 +647,18 @@ def _solicitudes(cliente_id, tipo, n=5):
 def retirar():
     c = g.cliente
     error = None
-    form = {"monto": "", "moneda": "USD", "metodo": "transferencia"}
+    from . import cuentas_retiro
+    cuentas = cuentas_retiro.lista(c["id"])
+    habil = [x for x in cuentas if x["habilitada"]]
+    form = {"monto": "", "moneda": "USD", "metodo": "transferencia", "cuenta": str(habil[0]["id"]) if len(habil) == 1 else ""}
     if request.method == "POST":
         form = {k: (request.form.get(k) or "").strip() for k in form}
         form["metodo"] = form["metodo"] or "transferencia"
         paso = request.form.get("paso", "")
         try:
             monto = leer_monto(form["monto"])
-            args = dict(en_guaranies=form["moneda"] == "PYG", metodo=form["metodo"])
+            cuenta_id = int(form["cuenta"]) if form["cuenta"].isdigit() and form["metodo"] != "efectivo" else None
+            args = dict(en_guaranies=form["moneda"] == "PYG", metodo=form["metodo"], cuenta_id=cuenta_id)
             if paso == "revisar":
                 v = operaciones.solicitar_retiro(c, monto, g.usuario, solo_validar=True, **args)
                 return render_template("cliente/revisar.html", tipo="retiro", form=form, v=v,
@@ -670,7 +674,44 @@ def retirar():
     disponible = max(total - pend - operaciones.reservado_cent(c["id"]), 0)
     return render_template("cliente/retirar.html", error=error, form=form, disponible=disponible, total=total, pend=pend,
                            reservado=operaciones.reservado_cent(c["id"]), metodos=operaciones.metodos("retiro"),
-                           comisiones=_comisiones(), recientes=_solicitudes(c["id"], "retiro"))
+                           comisiones=_comisiones(), recientes=_solicitudes(c["id"], "retiro"), cuentas=cuentas,
+                           requiere_cuenta=current_app.config["RETIRO_REQUIERE_CUENTA"])
+
+
+@bp.route("/cuentas-retiro", methods=["GET", "POST"])
+def cuentas_retiro():
+    """Cuentas a las que el cliente pide que le paguemos. Agregar una pide la contraseña (y el código, si usa verificación)."""
+    from . import cuentas_retiro as cr
+    c = g.cliente
+    error = None
+    if request.method == "POST":
+        limites.exigir(("cuenta_retiro", f"u{g.usuario['id']}"))
+        u = db.uno("SELECT * FROM usuarios WHERE id = ?", (g.usuario["id"],))
+        try:
+            if not seguridad.verificar_clave(u["clave_hash"], request.form.get("clave") or ""):
+                raise cr.ErrorCuenta("La contraseña no es correcta.")
+            if u["totp_secreto"] and seguridad.totp_verificar(u["totp_secreto"], request.form.get("codigo") or "", u["totp_ultimo"]) is None:
+                raise cr.ErrorCuenta("El código de verificación no es correcto.")
+            cr.agregar(c, g.usuario, {k: request.form.get(k) for k in ("tipo", "alias", "entidad", "moneda", "numero", "titular_doc",
+                                                                         "red", "direccion", "propia")})
+            flash(f"Cuenta registrada. Podrás retirar a ella en {cr.espera_horas()} horas; te avisamos por si no fuiste tú.", "ok")
+            return redirect(url_for("cliente.cuentas_retiro"))
+        except cr.ErrorCuenta as e:
+            error = str(e)
+    return render_template("cliente/cuentas_retiro.html", cuentas=cr.lista(c["id"]), error=error, form=request.form, redes=cr.redes_habilitadas(),
+                           bancos=cr.bancos(), monedas=cr.MONEDAS, espera=cr.espera_horas(), max_cuentas=cr.MAX_CUENTAS,
+                           totp=bool(db.uno("SELECT totp_secreto FROM usuarios WHERE id = ?", (g.usuario["id"],))["totp_secreto"]))
+
+
+@bp.post("/cuentas-retiro/<int:cuenta_id>/borrar")
+def cuenta_retiro_borrar(cuenta_id):
+    from . import cuentas_retiro as cr
+    try:
+        cr.borrar(g.cliente, g.usuario, cuenta_id)
+        flash("Cuenta borrada.", "ok")
+    except cr.ErrorCuenta as e:
+        flash(str(e), "error")
+    return redirect(url_for("cliente.cuentas_retiro"))
 
 
 @bp.post("/retiro")
@@ -679,7 +720,9 @@ def retiro():
     c = g.cliente
     try:
         monto = leer_monto(request.form.get("monto"))
-        opid = operaciones.solicitar_retiro(c, monto, g.usuario, en_guaranies=request.form.get("moneda") == "PYG")
+        cuenta = request.form.get("cuenta") or ""
+        opid = operaciones.solicitar_retiro(c, monto, g.usuario, en_guaranies=request.form.get("moneda") == "PYG",
+                                            cuenta_id=int(cuenta) if cuenta.isdigit() else None)
         flash(f"Solicitud de retiro #{opid} enviada. Te avisamos cuando el equipo la apruebe.", "ok")
         return redirect(url_for("cliente.movimiento", opid=opid))
     except (ValueError, operaciones.ErrorNegocio) as e:
@@ -845,7 +888,9 @@ def movimiento(opid):
     else:
         pasos.append(("Acreditación" if o["tipo"] == "aporte" else "Liquidación", None, False))
     modelo = db.uno("SELECT nombre FROM modelos WHERE codigo = ?", (o["modelo"],)) if o["modelo"] else None
-    return render_template("cliente/movimiento.html", o=o, ordenes=ordenes, libro=libro, pasos=pasos, modelo=modelo,
+    from . import cuentas_retiro
+    cuenta = cuentas_retiro.obtener(o["cliente_id"], o["cuenta_retiro_id"]) if o["cuenta_retiro_id"] else None
+    return render_template("cliente/movimiento.html", o=o, ordenes=ordenes, libro=libro, pasos=pasos, modelo=modelo, cuenta=cuenta,
                            metodo=METODOS.get(o["metodo"] or "transferencia") if o["tipo"] in ("aporte", "retiro") else None)
 
 

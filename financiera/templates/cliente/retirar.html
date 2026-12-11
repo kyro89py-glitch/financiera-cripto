@@ -12,7 +12,14 @@
       <p class="xs muted">Valor de tu billetera {{ total|usd }}{% if pend %} · {{ pend|usd }} en retiros en curso{% endif %}{% if reservado %} · {{ reservado|usd }} reservado en órdenes{% endif %}.</p></div>
     <fieldset class="pregunta"><legend>1. Cómo quieres cobrar</legend>
       {% for k, t in metodos.items() %}<label class="check"><input type="radio" name="metodo" value="{{ k }}"{% if form.metodo == k %} checked{% endif %}>
-        <span><b>{{ t }}</b><br><span class="small muted">{{ "A la cuenta bancaria a tu nombre registrada en tu legajo. Suele acreditarse en 24 a 48 h hábiles." if k == 'transferencia' else "Retiras en la oficina con tu cédula: " ~ config.OFICINA_DIRECCION }}</span></span></label>{% endfor %}
+        <span><b>{{ t }}</b><br><span class="small muted">{{ {"transferencia": "A una cuenta bancaria a tu nombre. Suele acreditarse en 24 a 48 h hábiles.", "usdt": "A tu billetera USDT registrada."}.get(k) or ("Retiras en la oficina con tu cédula: " ~ config.OFICINA_DIRECCION) }}</span></span></label>{% endfor %}
+    </fieldset>
+    <fieldset class="pregunta" id="cuenta-destino"><legend>Cuenta de destino</legend>
+      {% for x in cuentas %}<label class="check cuenta-op{% if not x.habilitada %} espera{% endif %}"><input type="radio" name="cuenta" value="{{ x.id }}"{% if form.cuenta == x.id|string %} checked{% endif %}{% if not x.habilitada %} disabled{% endif %}>
+        <span><b>{{ x.alias }}</b> <span class="mono small">{{ x.mascara }}</span><br><span class="small muted">{{ x.entidad }}{% if x.moneda %} · en {{ "guaraníes" if x.moneda == 'PYG' else "dólares" }}{% endif %}{% if not x.habilitada %} · se puede usar desde {{ x.habilitada_desde|fecha }}{% endif %}</span></span></label>
+      {% else %}<p class="small muted">{% if requiere_cuenta %}Para retirar por transferencia o USDT necesitas una cuenta a tu nombre registrada.{% else %}Todavía no registraste cuentas de retiro.{% endif %}</p>{% endfor %}
+      <a class="btn sm ghost" href="{{ url_for('cliente.cuentas_retiro') }}" style="align-self:flex-start">{{ icono('ajustes') }}{{ "Administrar cuentas" if cuentas else "Agregar una cuenta" }}</a>
+      <p class="xs muted">Retiro en efectivo: no hace falta elegir cuenta.</p>
     </fieldset>
     {% set cg = cambios_pyg() %}
     <fieldset class="pregunta"><legend>2. Monto</legend>

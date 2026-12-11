@@ -1361,3 +1361,10 @@ td > input[type=checkbox]:only-child,td > input[type=checkbox]:first-child{width
 /* portada: los botones de la barra superior no se parten en dos líneas en pantallas angostas */
 .topin > .row{flex-wrap:nowrap;flex:none}
 @media (max-width:420px){.topin > .row .btn{padding:8px 12px;min-height:38px;font-size:13.5px}.topin .brand h1{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+/* Cuentas de retiro (v0.32) */
+.cuenta-ret{display:flex;gap:12px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.cuenta-ico{width:38px;height:38px;border-radius:12px;background:var(--surface-2);display:grid;place-items:center;flex:none}.cuenta-ico svg{width:20px;height:20px}
+.aviso-espera{color:var(--warn,#b7791f);display:inline-flex;gap:4px;align-items:center}.aviso-espera svg{width:13px;height:13px}
+.cuenta-op.espera{opacity:.65}
+[data-campos][hidden]{display:none}
+.cuenta-ret .mono,.cuenta-op .mono,#destino .mono{white-space:nowrap}

@@ -18,7 +18,7 @@
       {% else %}
         {% if v.monto_pyg %}<div><dt>Cobras</dt><dd class="num">{{ v.monto_pyg|gs }}</dd></div><div><dt>Tipo de cambio</dt><dd class="num">{{ v.cambio_pyg|gs }} por dólar</dd></div>{% endif %}
         <div><dt>Disponible después</dt><dd class="num">{{ (v.disponible - v.monto)|usd }}</dd></div>
-        <div><dt>Pago</dt><dd>{{ "En la cuenta bancaria a tu nombre registrada en tu legajo" if form.metodo == 'transferencia' else "En efectivo en la oficina, con tu cédula" }}</dd></div>
+        <div><dt>Pago</dt><dd>{% if v.cuenta %}{{ v.cuenta.alias }} · {{ v.cuenta.entidad }} · <span class="mono">{{ ("•••• " if v.cuenta.tipo == 'banco' else "…") ~ v.cuenta.final }}</span>{% elif form.metodo == 'efectivo' %}En efectivo en la oficina, con tu cédula{% else %}En la cuenta bancaria a tu nombre{% endif %}</dd></div>
         <div><dt>Cómo se paga</dt><dd>Primero tu saldo en dólares y luego una parte proporcional de cada moneda</dd></div>
       {% endif %}
       <div><dt>Comisión de la casa</dt><dd>Sin comisión</dd></div>
